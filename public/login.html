@@ -1,142 +1,29 @@
 <!DOCTYPE html>
-<html lang="en" class="scroll-smooth">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
     <title>Sign In — PhonixPaaS | Mobile Edge Cloud Console</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23ef233c'><path d='M12 2c1.1 0 2 .9 2 2 0 .7-.4 1.4-1 1.7V8h4c1.1 0 2 .9 2 2v2.3c.6.3 1 1 1 1.7 0 1.1-.9 2-2 2h-4v2.3c.6.3 1 1 1 1.7 0 1.1-.9 2-2 2s-2-.9-2-2c0-.7.4-1.4 1-1.7V18H8c-1.1 0-2-.9-2-2v-2.3c-.6-.3-1-1-1-1.7 0-1.1.9-2 2-2h4V5.7c-.6-.3-1-1-1-1.7 0-1.1.9-2 2-2z'/></svg>">
-    
-    <!-- Tailwind CSS CDN -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-      tailwind.config = {
-        theme: {
-          extend: {
-            colors: {
-              noir: {
-                950: '#030303',
-                900: '#070707',
-                850: '#0c0c0c',
-                800: '#121212',
-                750: '#181818',
-                700: '#202020',
-              },
-              brand: {
-                red: '#ef233c',
-                redhover: '#d90429',
-                reddark: '#8d0801',
-              }
-            }
-          }
-        }
-      }
-    </script>
-    <script src="https://code.iconify.design/iconify-icon/1.0.7/iconify-icon.min.js"></script>
 
-    <!-- Google Fonts: Manrope, Inter, JetBrains Mono -->
+    <!-- Precompiled Static Tailwind CSS & Local Offline Icons -->
+    <link rel="stylesheet" href="/css/tailwind.min.css">
+    <script src="/js/icons.js"></script>
+
+    <!-- Non-blocking Fonts (instant system fallback when offline) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 
     <style>
         :root {
             --accent-red: #ef233c;
             --accent-red-hover: #d90429;
-            --accent-red-glow: rgba(239, 35, 60, 0.45);
         }
 
-        @keyframes animStar {
-            from { transform: translateY(0px); }
-            to { transform: translateY(-2000px); }
-        }
-
-        @keyframes fluid-drift-1 {
-            0% { transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
-            33% { transform: translate3d(70px, -45px, 0) scale(1.14) rotate(30deg); }
-            66% { transform: translate3d(-55px, 35px, 0) scale(0.93) rotate(-22deg); }
-            100% { transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
-        }
-
-        @keyframes fluid-drift-2 {
-            0% { transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
-            40% { transform: translate3d(-80px, 60px, 0) scale(1.18) rotate(-40deg); }
-            75% { transform: translate3d(60px, -35px, 0) scale(0.9) rotate(25deg); }
-            100% { transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
-        }
-
-        @keyframes border-spin {
-            from { --gradient-angle: 0deg; }
-            to { --gradient-angle: 360deg; }
-        }
-
-        @property --gradient-angle { 
-            syntax: "<angle>"; 
-            initial-value: 0deg; 
-            inherits: false; 
-        }
-
-        .font-manrope { font-family: 'Manrope', -apple-system, sans-serif; }
-        .font-inter { font-family: 'Inter', -apple-system, sans-serif; }
-        .font-mono { font-family: 'JetBrains Mono', monospace; }
-
-        .fluid-orb {
-            position: absolute;
-            border-radius: 9999px;
-            pointer-events: none;
-            will-change: transform;
-            transform: translateZ(0);
-        }
-        .fluid-orb-1 {
-            width: min(750px, 90vw);
-            height: min(750px, 90vw);
-            background: radial-gradient(circle at center, rgba(239, 35, 60, 0.16) 0%, rgba(217, 4, 41, 0.08) 45%, transparent 72%);
-            filter: blur(110px);
-            animation: fluid-drift-1 25s ease-in-out infinite;
-        }
-        .fluid-orb-2 {
-            width: min(700px, 85vw);
-            height: min(700px, 85vw);
-            background: radial-gradient(circle at center, rgba(141, 8, 1, 0.22) 0%, rgba(74, 5, 5, 0.12) 50%, transparent 75%);
-            filter: blur(120px);
-            animation: fluid-drift-2 30s ease-in-out infinite;
-        }
-
-        .noise-grain-overlay {
-            position: fixed;
-            inset: 0;
-            width: 100%;
-            height: 100%;
-            pointer-events: none;
-            z-index: 25;
-            opacity: 0.045;
-            mix-blend-mode: overlay;
-            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
-            background-repeat: repeat;
-        }
-
-        .stars-1 {
-            box-shadow: 234px 124px #fff, 654px 345px #fff, 876px 12px #fff, 1200px 800px #fff,
-                        400px 1500px #fff, 1800px 200px #fff, 100px 1000px #fff, 900px 1900px #fff;
-            opacity: 0.6;
-        }
-        .stars-2 {
-            box-shadow: 123px 456px #fff, 789px 234px #fff, 456px 890px #fff, 1100px 300px #fff,
-                        200px 1200px #fff, 1500px 500px #fff, 600px 1700px #fff;
-            opacity: 0.45;
-        }
-
-        .gradient-blur {
-            position: fixed;
-            z-index: 40;
-            inset: 0 0 auto 0;
-            height: 120px;
-            pointer-events: none;
-            background: linear-gradient(to bottom, rgba(0,0,0,0.85), transparent);
-            backdrop-filter: blur(8px);
-            -webkit-backdrop-filter: blur(8px);
-            mask-image: linear-gradient(to bottom, black, transparent);
-            -webkit-mask-image: linear-gradient(to bottom, black, transparent);
-        }
+        .font-manrope { font-family: 'Manrope', system-ui, -apple-system, sans-serif; }
+        .font-inter { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+        .font-mono { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 
         .selection-red::selection {
             background: #ef233c;
@@ -144,80 +31,38 @@
         }
 
         .glass-card {
-            background: linear-gradient(180deg, rgba(20, 20, 20, 0.7) 0%, rgba(6, 6, 6, 0.85) 100%);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            backdrop-filter: blur(20px);
-            -webkit-backdrop-filter: blur(20px);
-            transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+            background: linear-gradient(180deg, rgba(20, 20, 23, 0.95) 0%, rgba(8, 8, 10, 0.98) 100%);
+            border: 1px solid rgba(255, 255, 255, 0.09);
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
         }
 
         .glass-card:hover {
-            border-color: rgba(239, 35, 60, 0.3);
-            box-shadow: 0 16px 40px -10px rgba(0, 0, 0, 0.8), 0 0 35px rgba(239, 35, 60, 0.12);
-        }
-
-        /* Shiny CTA Button */
-        .shiny-cta {
-            --gradient-angle: 0deg;
-            position: relative;
-            overflow: hidden;
-            border-radius: 9999px;
-            padding: 0.75rem 1.8rem;
-            background: linear-gradient(#000000, #000000) padding-box,
-            conic-gradient(from var(--gradient-angle), transparent 0%, #ef233c 6%, #ef233c 16%, #ef233c 30%, transparent 42%, transparent 100%) border-box;
-            border: 2px solid transparent;
-            cursor: pointer;
-            isolation: isolate;
-            animation: border-spin 3s linear infinite;
-            transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-        }
-
-        .shiny-cta:hover {
-            transform: translateY(-1px) scale(1.02);
-            box-shadow: 0 0 25px rgba(239, 35, 60, 0.45);
+            border-color: rgba(239, 35, 60, 0.35);
+            box-shadow: 0 16px 36px -10px rgba(0, 0, 0, 0.85);
         }
     </style>
 </head>
 <body class="selection-red bg-black text-white font-inter min-h-screen flex flex-col justify-between relative overflow-x-hidden antialiased">
 
-    <!-- Film Grain / Gradient Noise Texture -->
-    <div class="noise-grain-overlay"></div>
-
-    <!-- Top Blur Gradient -->
-    <div class="gradient-blur"></div>
-
-    <!-- Global Background Elements (Red Noir Atmosphere) -->
-    <div class="fixed inset-0 z-0 pointer-events-none overflow-hidden">
-        <div class="absolute inset-0 bg-gradient-to-b from-[#1a0505] via-[#050202] to-black"></div>
-        
-        <!-- Fluid Ambient Orbs -->
-        <div class="fluid-orb fluid-orb-1 top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2"></div>
-        <div class="fluid-orb fluid-orb-2 top-3/4 left-1/3 -translate-x-1/2 -translate-y-1/2"></div>
-
-        <div class="absolute top-0 left-0 w-[1px] h-[1px] bg-transparent stars-1 animate-[animStar_60s_linear_infinite]"></div>
-        <div class="absolute top-0 left-0 w-[2px] h-[2px] bg-transparent stars-2 animate-[animStar_90s_linear_infinite]"></div>
-
-        <!-- 40px Microgrid Pattern -->
-        <div class="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.025)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.025)_1px,transparent_1px)] bg-[size:40px_40px] [mask-image:radial-gradient(circle_at_center,black_40%,transparent_80%)]"></div>
+    <!-- Lightweight Static Red Noir Background -->
+    <div class="fixed inset-0 z-0 pointer-events-none" style="background: radial-gradient(ellipse 75% 45% at 35% 0%, rgba(239, 35, 60, 0.15), transparent 70%), radial-gradient(circle at 80% 80%, rgba(141, 8, 1, 0.12), transparent 55%), #000000;">
+        <div class="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.022)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.022)_1px,transparent_1px)] bg-[size:40px_40px] [mask-image:radial-gradient(circle_at_center,black_40%,transparent_80%)]"></div>
     </div>
 
     <!-- Floating Pill Navbar (Matching Main Page & Dashboard) -->
-    <header class="fixed top-0 left-0 w-full z-50 pt-5 px-4 pointer-events-none">
-        <nav class="max-w-6xl mx-auto flex items-center justify-between bg-black/75 backdrop-blur-2xl border border-white/10 rounded-full px-4 sm:px-6 py-2.5 sm:py-3 shadow-[0_10px_35px_rgba(0,0,0,0.85)] pointer-events-auto">
+    <header class="fixed top-0 left-0 w-full z-50 pt-3 sm:pt-5 px-3 sm:px-6 pointer-events-none">
+        <nav class="max-w-7xl mx-auto flex items-center justify-between bg-[#08080a]/95 border border-white/10 rounded-full px-4 sm:px-6 py-2.5 sm:py-3 shadow-[0_8px_28px_rgba(0,0,0,0.8)] pointer-events-auto">
             <a href="/" class="flex items-center gap-2.5 group">
-                <div class="w-6 h-6 bg-[#ef233c] rounded-md rotate-45 flex items-center justify-center shadow-[0_0_15px_rgba(239,35,60,0.8)] group-hover:scale-110 transition-transform duration-300">
+                <div class="w-6 h-6 sm:w-7 sm:h-7 bg-[#ef233c] rounded-md rotate-45 flex items-center justify-center shadow-[0_0_15px_rgba(239,35,60,0.8)] group-hover:scale-110 transition-transform duration-300">
                     <div class="w-2 h-2 bg-black rounded-sm -rotate-45"></div>
                 </div>
                 <span class="text-base sm:text-lg font-bold font-manrope tracking-tight text-white">Phonix<span class="text-[#ef233c]">PaaS</span></span>
             </a>
             
-            <div class="hidden sm:flex items-center gap-6">
-                <a href="/" class="text-xs sm:text-sm font-medium text-zinc-400 hover:text-white transition-colors">Overview</a>
+            <div class="hidden md:flex items-center gap-8">
                 <a href="/#features" class="text-xs sm:text-sm font-medium text-zinc-400 hover:text-white transition-colors">Architecture</a>
                 <a href="/#telemetry" class="text-xs sm:text-sm font-medium text-zinc-400 hover:text-white transition-colors">Edge Telemetry</a>
+                <a href="/#comparison" class="text-xs sm:text-sm font-medium text-zinc-400 hover:text-white transition-colors">Comparison</a>
             </div>
 
             <div class="flex items-center gap-2.5">
@@ -231,117 +76,188 @@
         </nav>
     </header>
 
-    <!-- Main Auth Container -->
-    <main class="relative z-10 flex items-center justify-center px-4 pt-28 sm:pt-32 pb-16 flex-1">
-        <div class="w-full max-w-md glass-card rounded-2xl p-6 sm:p-8 relative border border-white/10 shadow-[0_20px_50px_rgba(0,0,0,0.9)]">
+    <!-- Main Container: 2-Section Grid (Left: Branding & Slogan, Right: Login Menu) -->
+    <main class="relative z-10 flex items-center justify-center px-4 sm:px-6 lg:px-8 pt-24 sm:pt-28 pb-16 flex-1 w-full max-w-7xl mx-auto">
+        <div class="w-full grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14 items-center">
             
-            <!-- Glow Accent at Top -->
-            <div class="absolute -top-px left-1/4 right-1/4 h-[2px] bg-gradient-to-r from-transparent via-[#ef233c] to-transparent"></div>
-
-            <div class="text-center mb-6">
-                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 backdrop-blur-md mb-3">
-                    <span class="relative flex h-2 w-2">
-                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-                        <span class="relative inline-flex rounded-full h-2 w-2 bg-[#ef233c]"></span>
-                    </span>
-                    <span class="text-[10px] font-mono uppercase tracking-wider text-red-200/90">Edge Cluster Access</span>
+            <!-- SECTION 1 (LEFT): BRANDING & PLATFORM SLOGAN -->
+            <div class="lg:col-span-7 flex flex-col justify-center space-y-6 lg:pr-4">
+                
+                <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/5 border border-white/10 self-start">
+                    <span class="inline-flex rounded-full h-2 w-2 bg-[#ef233c]"></span>
+                    <span class="text-xs font-mono uppercase tracking-wider text-red-200/90 font-medium">PhonixPaaS 2.0 • Android Edge Cloud</span>
                 </div>
-                <h1 class="text-xl sm:text-2xl font-bold font-manrope text-white mb-1.5" id="authTitle">Sign In to PhonixPaaS</h1>
-                <p class="text-xs text-zinc-400 font-mono" id="authSubtitle">Access your battery-aware mobile cloud cluster</p>
+
+                <div class="space-y-3">
+                    <h1 class="text-3xl sm:text-5xl lg:text-6xl font-extrabold font-manrope tracking-tight leading-[1.1] text-white">
+                        Recycled Hardware.<br/>
+                        Production Cloud.<br/>
+                        <span class="text-[#ef233c] inline-block relative">
+                            Zero Docker.
+                            <svg class="absolute w-full h-2.5 sm:h-3 -bottom-1 sm:-bottom-2 left-0 text-[#ef233c] opacity-80" viewBox="0 0 100 10" preserveAspectRatio="none">
+                                <path d="M0 5 Q 50 10 100 5" stroke="currentColor" stroke-width="2" fill="none" />
+                            </svg>
+                        </span>
+                    </h1>
+                    <p class="text-sm sm:text-base text-zinc-400 font-inter max-w-xl leading-relaxed pt-2">
+                        The battery-aware, self-hosted Platform-as-a-Service engineered to turn any old Android smartphone into an ultra-quiet, 24/7 personal edge cloud server.
+                    </p>
+                </div>
+
+                <div class="hidden sm:grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+                    <div class="p-3.5 rounded-xl bg-white/[0.03] border border-white/5 hover:border-[#ef233c]/30 transition-all">
+                        <div class="flex items-center gap-2 text-xs font-bold font-manrope text-white mb-1">
+                            <iconify-icon icon="lucide:battery-charging" class="text-[#ef233c] text-sm"></iconify-icon>
+                            <span>Battery-Aware</span>
+                        </div>
+                        <p class="text-[11px] text-zinc-400 font-mono">Kernel trickle charging guard (20%–80%) to prevent battery bloat.</p>
+                    </div>
+
+                    <div class="p-3.5 rounded-xl bg-white/[0.03] border border-white/5 hover:border-[#ef233c]/30 transition-all">
+                        <div class="flex items-center gap-2 text-xs font-bold font-manrope text-white mb-1">
+                            <iconify-icon icon="lucide:cpu" class="text-[#ef233c] text-sm"></iconify-icon>
+                            <span>Termux Native</span>
+                        </div>
+                        <p class="text-[11px] text-zinc-400 font-mono">Zero containerization overhead. Full Snapdragon core utilization under 35MB RAM.</p>
+                    </div>
+
+                    <div class="p-3.5 rounded-xl bg-white/[0.03] border border-white/5 hover:border-[#ef233c]/30 transition-all">
+                        <div class="flex items-center gap-2 text-xs font-bold font-manrope text-white mb-1">
+                            <iconify-icon icon="lucide:shield-check" class="text-[#ef233c] text-sm"></iconify-icon>
+                            <span>Cloudflare Ingress</span>
+                        </div>
+                        <p class="text-[11px] text-zinc-400 font-mono">Automatic Zero-Trust HTTPS tunnels without public IP or router port forwarding.</p>
+                    </div>
+                </div>
+
+                <div class="hidden sm:flex p-3.5 sm:p-4 rounded-xl bg-white/[0.02] border border-white/10 flex-wrap items-center justify-between gap-3 font-mono text-xs text-zinc-400 max-w-xl">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+                        <span class="text-white font-medium">Node #1: Snapdragon 865</span>
+                        <span class="text-zinc-600">|</span>
+                        <span class="text-zinc-400">Port 4000</span>
+                    </div>
+                    <div class="flex items-center gap-3 text-zinc-300">
+                        <span class="flex items-center gap-1.5 text-emerald-400">
+                            <iconify-icon icon="lucide:zap" class="text-xs"></iconify-icon> 88% Trickle
+                        </span>
+                        <span class="flex items-center gap-1.5 text-zinc-400">
+                            <iconify-icon icon="lucide:thermometer" class="text-xs text-[#ef233c]"></iconify-icon> 31.5°C Cool
+                        </span>
+                    </div>
+                </div>
+
             </div>
 
-            <!-- Tab Switcher -->
-            <div class="flex items-center p-1 bg-black/60 border border-white/10 rounded-xl mb-5 text-xs font-semibold font-manrope">
-                <button type="button" onclick="setAuthMode('signin')" id="tabSignIn" class="flex-1 py-2 rounded-lg bg-[#ef233c] text-white shadow-[0_0_15px_rgba(239,35,60,0.4)] transition-all text-center">Sign In</button>
-                <button type="button" onclick="setAuthMode('signup')" id="tabSignUp" class="flex-1 py-2 rounded-lg text-zinc-400 hover:text-white transition-all text-center">Create Account</button>
+            <!-- SECTION 2 (RIGHT): LOGIN MENU & AUTHENTICATION CARD -->
+            <div class="lg:col-span-5 w-full flex justify-center">
+                <div class="w-full max-w-md glass-card rounded-2xl p-6 sm:p-8 relative border border-white/10 shadow-[0_20px_60px_rgba(0,0,0,0.9)]">
+                    
+                    <div class="absolute -top-px left-1/4 right-1/4 h-[2px] bg-gradient-to-r from-transparent via-[#ef233c] to-transparent"></div>
+
+                    <div class="text-center mb-6">
+                        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 mb-3">
+                            <span class="inline-flex rounded-full h-2 w-2 bg-[#ef233c]"></span>
+                            <span class="text-[10px] font-mono uppercase tracking-wider text-red-200/90 font-medium">Cluster Access</span>
+                        </div>
+                        <h2 class="text-xl sm:text-2xl font-bold font-manrope text-white mb-1.5" id="authTitle">Sign In to Console</h2>
+                        <p class="text-xs text-zinc-400 font-mono" id="authSubtitle">Access your battery-aware mobile cloud cluster</p>
+                    </div>
+
+                    <!-- Tab Switcher -->
+                    <div class="flex items-center p-1 bg-black/60 border border-white/10 rounded-xl mb-5 text-xs font-semibold font-manrope">
+                        <button type="button" onclick="setAuthMode('signin')" id="tabSignIn" class="flex-1 py-2 rounded-lg bg-[#ef233c] text-white shadow-[0_0_15px_rgba(239,35,60,0.4)] transition-all text-center">Sign In</button>
+                        <button type="button" onclick="setAuthMode('signup')" id="tabSignUp" class="flex-1 py-2 rounded-lg text-zinc-400 hover:text-white transition-all text-center">Create Account</button>
+                    </div>
+
+                    <!-- Global Alert Box -->
+                    <div id="authAlert" class="mb-4 p-3 rounded-xl text-xs font-mono border hidden"></div>
+
+                    <!-- SIGN IN FORM -->
+                    <form id="formSignIn" onsubmit="handleSignIn(event)" class="space-y-4">
+                        <div>
+                            <label class="text-xs font-mono text-zinc-400 block mb-1.5">Email Address</label>
+                            <input type="email" id="signInEmail" required placeholder="admin@phonixpaas.io" class="w-full bg-black/70 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-[#ef233c] focus:ring-1 focus:ring-[#ef233c] transition-all font-mono">
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between items-center mb-1.5">
+                                <label class="text-xs font-mono text-zinc-400">Password</label>
+                                <a href="javascript:void(0)" onclick="setAuthMode('forgot')" class="text-[11px] font-mono text-red-400 hover:underline">Forgot Password?</a>
+                            </div>
+                            <div class="relative">
+                                <input type="password" id="signInPassword" required placeholder="••••••••" class="w-full bg-black/70 border border-white/10 rounded-xl px-4 py-2.5 pr-10 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-[#ef233c] focus:ring-1 focus:ring-[#ef233c] transition-all font-mono">
+                                <button type="button" onclick="togglePasswordVisibility('signInPassword', 'eyeSignInIcon')" class="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white p-1">
+                                    <iconify-icon id="eyeSignInIcon" icon="lucide:eye" class="w-4 h-4"></iconify-icon>
+                                </button>
+                            </div>
+                        </div>
+
+                        <button type="submit" id="btnSignIn" class="w-full py-3 rounded-xl bg-[#ef233c] hover:bg-[#d90429] text-white text-xs font-bold uppercase tracking-wider transition-all shadow-[0_0_20px_rgba(239,35,60,0.4)] mt-2">
+                            <span id="btnSignInText">Sign In to Console →</span>
+                        </button>
+
+                        <button type="button" onclick="quickFillAdmin()" class="w-full py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-300 hover:text-white text-xs font-mono transition-all flex items-center justify-center gap-2">
+                            <iconify-icon icon="lucide:key" class="text-[#ef233c]"></iconify-icon> Autofill Demo Admin Credentials
+                        </button>
+                    </form>
+
+                    <!-- SIGN UP FORM -->
+                    <form id="formSignUp" name="signUpForm" onsubmit="handleSignUp(event)" class="space-y-4 hidden">
+                        <div>
+                            <label class="text-xs font-mono text-zinc-400 block mb-1.5">Developer / Team Name</label>
+                            <input type="text" id="signUpName" placeholder="Alex Morgan" class="w-full bg-black/70 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-[#ef233c] focus:ring-1 focus:ring-[#ef233c] transition-all font-mono">
+                        </div>
+
+                        <div>
+                            <label class="text-xs font-mono text-zinc-400 block mb-1.5">Email Address</label>
+                            <input type="email" id="signUpEmail" required placeholder="developer@domain.com" class="w-full bg-black/70 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-[#ef233c] focus:ring-1 focus:ring-[#ef233c] transition-all font-mono">
+                        </div>
+
+                        <div>
+                            <label class="text-xs font-mono text-zinc-400 block mb-1.5">Password (Min 8 Characters)</label>
+                            <div class="relative">
+                                <input type="password" id="signUpPassword" required minlength="8" placeholder="••••••••" class="w-full bg-black/70 border border-white/10 rounded-xl px-4 py-2.5 pr-10 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-[#ef233c] focus:ring-1 focus:ring-[#ef233c] transition-all font-mono">
+                                <button type="button" onclick="togglePasswordVisibility('signUpPassword', 'eyeSignUpIcon')" class="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white p-1">
+                                    <iconify-icon id="eyeSignUpIcon" icon="lucide:eye" class="w-4 h-4"></iconify-icon>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="text-xs font-mono text-zinc-400 block mb-1.5">Confirm Password</label>
+                            <div class="relative">
+                                <input type="password" id="signUpConfirmPassword" required minlength="8" placeholder="••••••••" class="w-full bg-black/70 border border-white/10 rounded-xl px-4 py-2.5 pr-10 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-[#ef233c] focus:ring-1 focus:ring-[#ef233c] transition-all font-mono">
+                                <button type="button" onclick="togglePasswordVisibility('signUpConfirmPassword', 'eyeSignUpConfirmIcon')" class="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white p-1">
+                                    <iconify-icon id="eyeSignUpConfirmIcon" icon="lucide:eye" class="w-4 h-4"></iconify-icon>
+                                </button>
+                            </div>
+                        </div>
+
+                        <button type="submit" id="btnSignUp" class="w-full py-3 rounded-xl bg-[#ef233c] hover:bg-[#d90429] text-white text-xs font-bold uppercase tracking-wider transition-all shadow-[0_0_20px_rgba(239,35,60,0.4)] mt-2">
+                            <span id="btnSignUpText">Create Developer Account</span>
+                        </button>
+                    </form>
+
+                    <!-- FORGOT PASSWORD FORM -->
+                    <form id="forgotForm" name="forgotForm" onsubmit="handleForgot(event)" class="space-y-4 hidden">
+                        <div class="text-xs text-zinc-400 mb-2 font-mono">
+                            Enter your registered email address to receive password recovery instructions:
+                        </div>
+                        <div>
+                            <label class="text-xs font-mono text-zinc-400 block mb-1.5">Email Address</label>
+                            <input type="email" id="forgotEmail" required placeholder="admin@phonixpaas.io" class="w-full bg-black/70 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-[#ef233c] focus:ring-1 focus:ring-[#ef233c] transition-all font-mono">
+                        </div>
+                        <button type="submit" class="w-full py-3 rounded-xl bg-[#ef233c] hover:bg-[#d90429] text-white text-xs font-bold uppercase tracking-wider transition-all shadow-[0_0_20px_rgba(239,35,60,0.4)] mt-2">
+                            Send Reset Link →
+                        </button>
+                        <button type="button" onclick="setAuthMode('signin')" class="w-full text-center text-xs text-zinc-400 hover:text-white mt-2 block font-mono">
+                            ← Back to Sign In
+                        </button>
+                    </form>
+                </div>
             </div>
 
-            <!-- Global Alert Box -->
-            <div id="authAlert" class="mb-4 p-3 rounded-xl text-xs font-mono border hidden"></div>
-
-            <!-- SIGN IN FORM -->
-            <form id="formSignIn" onsubmit="handleSignIn(event)" class="space-y-4">
-                <div>
-                    <label class="text-xs font-mono text-zinc-400 block mb-1.5">Email Address</label>
-                    <input type="email" id="signInEmail" required placeholder="admin@phonixpaas.io" class="w-full bg-black/70 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-[#ef233c] focus:ring-1 focus:ring-[#ef233c] transition-all font-mono">
-                </div>
-
-                <div>
-                    <div class="flex justify-between items-center mb-1.5">
-                        <label class="text-xs font-mono text-zinc-400">Password</label>
-                        <a href="javascript:void(0)" onclick="setAuthMode('forgot')" class="text-[11px] font-mono text-red-400 hover:underline">Forgot Password?</a>
-                    </div>
-                    <div class="relative">
-                        <input type="password" id="signInPassword" required placeholder="••••••••" class="w-full bg-black/70 border border-white/10 rounded-xl px-4 py-2.5 pr-10 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-[#ef233c] focus:ring-1 focus:ring-[#ef233c] transition-all font-mono">
-                        <button type="button" onclick="togglePasswordVisibility('signInPassword', 'eyeSignInIcon')" class="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white p-1">
-                            <iconify-icon id="eyeSignInIcon" icon="lucide:eye" class="w-4 h-4"></iconify-icon>
-                        </button>
-                    </div>
-                </div>
-
-                <button type="submit" id="btnSignIn" class="w-full py-3 rounded-xl bg-[#ef233c] hover:bg-[#d90429] text-white text-xs font-bold uppercase tracking-wider transition-all shadow-[0_0_20px_rgba(239,35,60,0.4)] mt-2">
-                    <span id="btnSignInText">Sign In to Console →</span>
-                </button>
-
-                <!-- Quick Demo Fill -->
-                <button type="button" onclick="quickFillAdmin()" class="w-full py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-300 hover:text-white text-xs font-mono transition-all flex items-center justify-center gap-2">
-                    <iconify-icon icon="lucide:key" class="text-[#ef233c]"></iconify-icon> Autofill Demo Admin Credentials
-                </button>
-            </form>
-
-            <!-- SIGN UP FORM -->
-            <form id="formSignUp" name="signUpForm" onsubmit="handleSignUp(event)" class="space-y-4 hidden">
-                <div>
-                    <label class="text-xs font-mono text-zinc-400 block mb-1.5">Developer / Team Name</label>
-                    <input type="text" id="signUpName" placeholder="Alex Morgan" class="w-full bg-black/70 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-[#ef233c] focus:ring-1 focus:ring-[#ef233c] transition-all font-mono">
-                </div>
-
-                <div>
-                    <label class="text-xs font-mono text-zinc-400 block mb-1.5">Email Address</label>
-                    <input type="email" id="signUpEmail" required placeholder="developer@domain.com" class="w-full bg-black/70 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-[#ef233c] focus:ring-1 focus:ring-[#ef233c] transition-all font-mono">
-                </div>
-
-                <div>
-                    <label class="text-xs font-mono text-zinc-400 block mb-1.5">Password (Min 8 Characters)</label>
-                    <div class="relative">
-                        <input type="password" id="signUpPassword" required minlength="8" placeholder="••••••••" class="w-full bg-black/70 border border-white/10 rounded-xl px-4 py-2.5 pr-10 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-[#ef233c] focus:ring-1 focus:ring-[#ef233c] transition-all font-mono">
-                        <button type="button" onclick="togglePasswordVisibility('signUpPassword', 'eyeSignUpIcon')" class="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white p-1">
-                            <iconify-icon id="eyeSignUpIcon" icon="lucide:eye" class="w-4 h-4"></iconify-icon>
-                        </button>
-                    </div>
-                </div>
-
-                <div>
-                    <label class="text-xs font-mono text-zinc-400 block mb-1.5">Confirm Password</label>
-                    <div class="relative">
-                        <input type="password" id="signUpConfirmPassword" required minlength="8" placeholder="••••••••" class="w-full bg-black/70 border border-white/10 rounded-xl px-4 py-2.5 pr-10 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-[#ef233c] focus:ring-1 focus:ring-[#ef233c] transition-all font-mono">
-                        <button type="button" onclick="togglePasswordVisibility('signUpConfirmPassword', 'eyeSignUpConfirmIcon')" class="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white p-1">
-                            <iconify-icon id="eyeSignUpConfirmIcon" icon="lucide:eye" class="w-4 h-4"></iconify-icon>
-                        </button>
-                    </div>
-                </div>
-
-                <button type="submit" id="btnSignUp" class="w-full py-3 rounded-xl bg-[#ef233c] hover:bg-[#d90429] text-white text-xs font-bold uppercase tracking-wider transition-all shadow-[0_0_20px_rgba(239,35,60,0.4)] mt-2">
-                    <span id="btnSignUpText">Create Developer Account</span>
-                </button>
-            </form>
-
-            <!-- FORGOT PASSWORD FORM -->
-            <form id="forgotForm" name="forgotForm" onsubmit="handleForgot(event)" class="space-y-4 hidden">
-                <div class="text-xs text-zinc-400 mb-2 font-mono">
-                    Enter your registered email address to receive password recovery instructions:
-                </div>
-                <div>
-                    <label class="text-xs font-mono text-zinc-400 block mb-1.5">Email Address</label>
-                    <input type="email" id="forgotEmail" required placeholder="admin@phonixpaas.io" class="w-full bg-black/70 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-[#ef233c] focus:ring-1 focus:ring-[#ef233c] transition-all font-mono">
-                </div>
-                <button type="submit" class="w-full py-3 rounded-xl bg-[#ef233c] hover:bg-[#d90429] text-white text-xs font-bold uppercase tracking-wider transition-all shadow-[0_0_20px_rgba(239,35,60,0.4)] mt-2">
-                    Send Reset Link →
-                </button>
-                <button type="button" onclick="setAuthMode('signin')" class="w-full text-center text-xs text-zinc-400 hover:text-white mt-2 block font-mono">
-                    ← Back to Sign In
-                </button>
-            </form>
         </div>
     </main>
 
@@ -370,7 +286,6 @@
             ? '/dashboard?action=deploy' 
             : (rawRedirect.startsWith('/') ? rawRedirect : '/dashboard');
 
-        // Pre-fill email if passed
         if (urlParams.get('email')) {
             document.getElementById('signInEmail').value = urlParams.get('email');
             document.getElementById('signUpEmail').value = urlParams.get('email');
@@ -391,7 +306,7 @@
                 formIn.classList.remove('hidden');
                 formUp.classList.add('hidden');
                 if (formForgot) formForgot.classList.add('hidden');
-                title.innerText = 'Sign In to PhonixPaaS';
+                title.innerText = 'Sign In to Console';
                 sub.innerText = 'Access your battery-aware mobile cloud cluster';
             } else if (mode === 'signup') {
                 tabUp.className = 'flex-1 py-2 rounded-lg bg-[#ef233c] text-white shadow-[0_0_15px_rgba(239,35,60,0.4)] transition-all text-center';
@@ -428,14 +343,9 @@
         function showAlert(msg, type = 'error') {
             const el = document.getElementById('authAlert');
             el.classList.remove('hidden', 'border-[#ef233c]/40', 'bg-red-950/30', 'text-red-300', 'border-emerald-500/30', 'bg-emerald-950/40', 'text-emerald-400', 'border-blue-500/30', 'bg-blue-950/40', 'text-blue-400');
-            
-            if (type === 'success') {
-                el.classList.add('border-emerald-500/30', 'bg-emerald-950/40', 'text-emerald-400');
-            } else if (type === 'info') {
-                el.classList.add('border-blue-500/30', 'bg-blue-950/40', 'text-blue-400');
-            } else {
-                el.classList.add('border-[#ef233c]/40', 'bg-red-950/30', 'text-red-300');
-            }
+            if (type === 'success') el.classList.add('border-emerald-500/30', 'bg-emerald-950/40', 'text-emerald-400');
+            else if (type === 'info') el.classList.add('border-blue-500/30', 'bg-blue-950/40', 'text-blue-400');
+            else el.classList.add('border-[#ef233c]/40', 'bg-red-950/30', 'text-red-300');
             el.innerText = msg;
         }
 
@@ -446,15 +356,12 @@
         async function handleSignIn(e) {
             e.preventDefault();
             hideAlert();
-
             const email = document.getElementById('signInEmail').value.trim();
             const password = document.getElementById('signInPassword').value;
             const btn = document.getElementById('btnSignIn');
             const btnText = document.getElementById('btnSignInText');
-
             btn.disabled = true;
             btnText.innerText = 'Authenticating...';
-
             try {
                 const res = await fetch('/api/auth/login', {
                     method: 'POST',
@@ -462,22 +369,16 @@
                     body: JSON.stringify({ email, password })
                 });
                 const json = await res.json();
-
                 if (!json.success) {
                     showAlert(json.error || 'Invalid credentials');
                     btn.disabled = false;
                     btnText.innerText = 'Sign In to Console →';
                     return;
                 }
-
                 localStorage.setItem('phonix_user', JSON.stringify(json.user));
                 if (json.token) localStorage.setItem('phonix_token', json.token);
-
                 showAlert('Success! Redirecting to console...', 'success');
-                setTimeout(() => {
-                    window.location.href = redirectUrl;
-                }, 400);
-
+                setTimeout(() => { window.location.href = redirectUrl; }, 400);
             } catch (err) {
                 showAlert(`Connection error: ${err.message}`);
                 btn.disabled = false;
@@ -488,22 +389,15 @@
         async function handleSignUp(e) {
             e.preventDefault();
             hideAlert();
-
             const name = document.getElementById('signUpName').value.trim();
             const email = document.getElementById('signUpEmail').value.trim();
             const password = document.getElementById('signUpPassword').value;
             const confirm = document.getElementById('signUpConfirmPassword').value;
             const btn = document.getElementById('btnSignUp');
             const btnText = document.getElementById('btnSignUpText');
-
-            if (password !== confirm) {
-                showAlert('Passwords do not match');
-                return;
-            }
-
+            if (password !== confirm) { showAlert('Passwords do not match'); return; }
             btn.disabled = true;
             btnText.innerText = 'Creating account...';
-
             try {
                 const res = await fetch('/api/auth/register', {
                     method: 'POST',
@@ -511,22 +405,16 @@
                     body: JSON.stringify({ name, email, password })
                 });
                 const json = await res.json();
-
                 if (!json.success) {
                     showAlert(json.error || 'Failed to create account');
                     btn.disabled = false;
                     btnText.innerText = 'Create Developer Account';
                     return;
                 }
-
                 localStorage.setItem('phonix_user', JSON.stringify(json.user));
                 if (json.token) localStorage.setItem('phonix_token', json.token);
-
                 showAlert('Account created! Entering console...', 'success');
-                setTimeout(() => {
-                    window.location.href = redirectUrl;
-                }, 400);
-
+                setTimeout(() => { window.location.href = redirectUrl; }, 400);
             } catch (err) {
                 showAlert(`Connection error: ${err.message}`);
                 btn.disabled = false;

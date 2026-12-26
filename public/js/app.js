@@ -1,1566 +1,1619 @@
 // ==============================================================================
-// PHONIXPAAS FRONTEND CONTROLLER (Render-Style PaaS Engine)
-// Full SPA Navigation, Real-Time Hardware Telemetry, Process & Ingress Lifecycle
+// PHONIXPAAS CONSOLE CONTROLLER
+// Full Vercel/Render-Style Workspace + Dedicated Project Detail Console
 // ==============================================================================
 
 let currentView = 'dashboard';
-let allProjectsData = [];
-let currentFilter = 'all';
-let activeProjectIdForLogs = null;
-let activeProjectIdForEnv = null;
-let logsInterval = null;
-let tunnelMode = 'quick';
+let activeProjectId = null;
+let activeProjectDetail = null;
+let activeProjectTab = 'overview';
+let detailLogType = 'all';
+let detailLogsCache = [];
+let detailEnvMode = 'rows';
+let detailFilesDir = '';
 
-// Section & Title Map for Dynamic Breadcrumbs
+let allProjectsData = [];
+let allNodesData = [];
+let allEnvGroups = [];
+let currentFilter = 'all';
+let tunnelMode = 'quick';
+let deploySourceMode = 'git';
+
+let pendingUploadFiles = [];
+let pendingUploadZipBase64 = null;
+let inlineUploadFiles = [];
+let inlineUploadZipBase64 = null;
+let dashWs = null;
+
 const BREADCRUMB_MAP = {
   dashboard: { section: 'Overview', page: 'Dashboard & Health' },
-  projects: { section: 'Overview', page: 'Projects & Services' },
-  deployments: { section: 'Deployments', page: 'Releases & Audit Log' },
-  networking: { section: 'Networking', page: 'Tunnels, Domains & Ports' },
-  monitoring: { section: 'Monitoring', page: 'Hardware, Battery & Logs' },
-  devtools: { section: 'Developer Tools', page: 'Console, Webhooks & Env' },
-  infrastructure: { section: 'Infrastructure', page: 'Node Specs & Power' },
-  integrations: { section: 'Integrations', page: 'Cloudflare, Git & DBs' },
-  settings: { section: 'Settings', page: 'Platform Settings & Recovery' }
+  nodes: { section: 'Infrastructure', page: 'Phone Servers (Termux)' },
+  projects: { section: 'Projects', page: 'Services & Websites' },
+  project: { section: 'Projects', page: 'Service Detail' },
+  deployments: { section: 'Releases', page: 'Deployments & Snapshots' },
+  envgroups: { section: 'Secrets', page: 'Environment Groups' },
+  networking: { section: 'Networking', page: 'Domains & Tunnels' },
+  monitoring: { section: 'Hardware', page: 'Sysfs & Live Processes' },
+  devtools: { section: 'Developer Tools', page: 'Remote Termux Shell' },
+  infrastructure: { section: 'Hardware', page: 'Power & WakeLock' },
+  activity: { section: 'Audit', page: 'Activity Log' },
+  settings: { section: 'Workspace', page: 'Settings & Backup' }
 };
 
-// ----------------------------------------------------
-// INITIALIZATION & AUTH STATE
-// ----------------------------------------------------
-let currentSessionUser = null;
-let recentlyDeployedProjectId = null;
-
-// Parse redirect from deployment flow
-const initialDashboardParams = new URLSearchParams(window.location.search);
-if (initialDashboardParams.get('deployed') === 'true') {
-  recentlyDeployedProjectId = initialDashboardParams.get('project');
-  window.history.replaceState({}, '', '/dashboard#projects');
+function getAuthHeaders(extra = {}) {
+  const token = localStorage.getItem('phonix_token');
+  return { ...extra, ...(token ? { Authorization: `Bearer ${token}` } : {}) };
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
-  initTheme();
   initRouting();
   initEventListeners();
 
-  // Verify dashboard session
-  const isAuthed = await checkDashboardAuth();
-  if (!isAuthed) return;
+  const ok = await checkDashboardAuth();
+  if (!ok) return;
 
-  // Initial Data Fetch
+  connectDashboardWebSocket();
   await fetchAllCoreData();
 
-  // If arriving from deployment, immediately switch to projects view and highlight
-  if (recentlyDeployedProjectId) {
-    switchView('projects');
-    setTimeout(() => {
-      highlightProjectCard(recentlyDeployedProjectId);
-    }, 400);
-  } else {
-    // Check pending deployment flow (?action=deploy or localStorage phonix_pending_deploy)
-    checkPendingDeploymentFlow();
-  }
-
-  // Polling every 3.5 seconds
   setInterval(() => {
+    if (document.hidden) return;
     fetchTelemetry();
-    if (currentView === 'projects' || currentView === 'dashboard') {
-      fetchProjects(false);
+    fetchNodes(currentView === 'nodes');
+    fetchProjects(currentView === 'projects' || currentView === 'dashboard');
+    if (currentView === 'dashboard' || currentView === 'activity') fetchActivity();
+    if (currentView === 'monitoring') fetchMonitoring();
+    if (currentView === 'project' && activeProjectId) {
+      refreshActiveProjectDetail(false);
     }
-  }, 3500);
+  }, 5000);
 });
 
 async function checkDashboardAuth() {
   try {
-    const token = localStorage.getItem('phonix_token');
-    const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
-    const res = await fetch('/api/auth/me', { headers });
+    const res = await fetch('/api/auth/me', { headers: getAuthHeaders() });
     if (!res.ok) {
-      const currentUrl = encodeURIComponent(window.location.pathname + window.location.search + window.location.hash);
-      window.location.href = `/login?redirect=${currentUrl}`;
+      window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname + window.location.hash)}`;
       return false;
     }
     const json = await res.json();
     if (!json.success || !json.user) {
-      const currentUrl = encodeURIComponent(window.location.pathname + window.location.search + window.location.hash);
-      window.location.href = `/login?redirect=${currentUrl}`;
+      window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname + window.location.hash)}`;
       return false;
     }
-    currentSessionUser = json.user;
-    updateDashboardUserUI(currentSessionUser);
+    const avatar = document.getElementById('topNavUserAvatar');
+    if (avatar) avatar.innerText = (json.user.name || json.user.email || 'A').charAt(0).toUpperCase();
     return true;
-  } catch (err) {
-    console.error('Auth verification error:', err);
+  } catch {
     return true;
   }
 }
 
-function updateDashboardUserUI(user) {
-  const avatar = document.getElementById('topNavUserAvatar');
-  if (avatar) {
-    const initial = (user.name || user.email || 'A').charAt(0).toUpperCase();
-    avatar.innerText = initial;
-    avatar.title = `Logged in as ${user.name || user.email} (${user.role || 'admin'})`;
-  }
-  const wsAvatar = document.getElementById('workspaceAvatar');
-  if (wsAvatar) {
-    const initial = (user.name || user.email || 'M').charAt(0).toUpperCase();
-    wsAvatar.innerText = initial;
-  }
-  const wsTitle = document.getElementById('workspaceTitle');
-  if (wsTitle && wsTitle.innerText === 'My Workspace' && user.name) {
-    wsTitle.innerText = `${user.name}'s Workspace`;
-  }
-}
-
-async function handleLogout(e) {
-  if (e && e.preventDefault) e.preventDefault();
+function connectDashboardWebSocket() {
   try {
-    await fetch('/api/auth/logout', { method: 'POST' });
-  } catch (e) {}
+    const token = localStorage.getItem('phonix_token') || '';
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const wsUrl = `${proto}//${location.host}/ws/dashboard${token ? '?token=' + encodeURIComponent(token) : ''}`;
+    dashWs = new WebSocket(wsUrl);
+    dashWs.onmessage = (evt) => {
+      try {
+        const msg = JSON.parse(evt.data);
+        if (msg.type === 'node_status') {
+          fetchNodes(currentView === 'nodes');
+          fetchProjects(currentView === 'projects' || currentView === 'dashboard');
+          if (currentView === 'project' && activeProjectId) refreshActiveProjectDetail(false);
+        } else if (msg.type === 'project_status') {
+          fetchProjects(currentView === 'projects' || currentView === 'dashboard');
+          if (currentView === 'project' && msg.projectId === activeProjectId) refreshActiveProjectDetail(false);
+        } else if (msg.type === 'project_log' && currentView === 'project' && msg.projectId === activeProjectId) {
+          if (detailLogType === 'all' || detailLogType === (msg.stream || 'runtime')) {
+            detailLogsCache = [...detailLogsCache, ...(msg.lines || [])].slice(-350);
+            renderDetailLogs();
+          }
+        } else if (msg.type === 'telemetry') {
+          fetchTelemetry();
+        }
+      } catch {}
+    };
+    dashWs.onclose = () => {
+      setTimeout(connectDashboardWebSocket, 5000);
+    };
+  } catch {}
+}
+
+async function handleLogout() {
+  try { await fetch('/api/auth/logout', { method: 'POST' }); } catch {}
   localStorage.removeItem('phonix_user');
   localStorage.removeItem('phonix_token');
-  localStorage.removeItem('phonix_pending_deploy');
-  sessionStorage.removeItem('phonix_deploy_intent');
   window.location.href = '/login';
 }
 
 function initEventListeners() {
-  // Modal triggers
-  const btnNew = document.getElementById('btnOpenNewProjectModal');
-  if (btnNew) btnNew.addEventListener('click', () => openModal('newProjectModal'));
+  document.getElementById('newProjectForm')?.addEventListener('submit', handleNewProjectSubmit);
+  document.getElementById('pairPhoneForm')?.addEventListener('submit', handleCreatePhonePairing);
+  document.getElementById('sidebarSleepBtn')?.addEventListener('click', handleMasterSleep);
 
-  const formNew = document.getElementById('newProjectForm');
-  if (formNew) formNew.addEventListener('submit', handleNewProjectSubmit);
+  document.getElementById('projectSearchInput')?.addEventListener('input', () => {
+    if (currentView !== 'projects') switchView('projects');
+    renderProjects(allProjectsData);
+  });
 
-  const sidebarSleep = document.getElementById('sidebarSleepBtn');
-  if (sidebarSleep) sidebarSleep.addEventListener('click', handleMasterSleep);
-
-  // Search input live filtering
-  const searchInput = document.getElementById('projectSearchInput');
-  if (searchInput) {
-    searchInput.addEventListener('input', () => {
-      if (currentView !== 'projects') switchView('projects');
-      renderProjects(allProjectsData);
-    });
-  }
-
-  // Project filter tabs
-  const tabPills = document.querySelectorAll('#projectFilterTabs .rd-tab-pill');
-  tabPills.forEach(pill => {
+  document.querySelectorAll('#projectFilterTabs .rd-tab-pill').forEach((pill) => {
     pill.addEventListener('click', () => {
-      tabPills.forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('#projectFilterTabs .rd-tab-pill').forEach((p) => p.classList.remove('active'));
       pill.classList.add('active');
       currentFilter = pill.getAttribute('data-filter') || 'all';
       renderProjects(allProjectsData);
     });
   });
 
-  // Developer terminal form
-  const termForm = document.getElementById('devTerminalForm');
-  if (termForm) {
-    termForm.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const input = document.getElementById('devTerminalInput');
-      const cmd = input.value.trim();
-      if (cmd) {
-        executeTerminalCommand(cmd);
-        input.value = '';
-      }
-    });
-  }
+  document.getElementById('devTerminalForm')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const inp = document.getElementById('devTerminalInput');
+    if (inp.value.trim()) {
+      executeTerminalCommand(inp.value.trim());
+      inp.value = '';
+    }
+  });
 
-  // Mobile menu toggle
-  const mobileBtn = document.getElementById('mobileMenuBtn');
-  const sidebar = document.getElementById('appSidebar');
-  if (mobileBtn && sidebar) {
-    mobileBtn.addEventListener('click', () => {
-      sidebar.classList.toggle('mobile-open');
+  document.getElementById('dashTunnelToggleBtn')?.addEventListener('click', toggleTunnelAction);
+  document.getElementById('btnStartTunnelNet')?.addEventListener('click', toggleTunnelAction);
+  document.getElementById('btnTunnelQuickMode')?.addEventListener('click', () => selectTunnelMode('quick'));
+  document.getElementById('btnTunnelTokenMode')?.addEventListener('click', () => selectTunnelMode('token'));
+  document.getElementById('addDomainForm')?.addEventListener('submit', handleAddDomainSubmit);
+  document.getElementById('infraWakeLockToggle')?.addEventListener('change', (e) => toggleWakeLockAction(e.target.checked));
+
+  document.getElementById('btnSaveAllSettings')?.addEventListener('click', async () => {
+    const body = {
+      workspaceName: document.getElementById('setWorkspaceName')?.value.trim(),
+      autoSleepBattery: parseInt(document.getElementById('setAutoSleepBattery')?.value || '20', 10),
+      autoSleepTemp: parseInt(document.getElementById('setAutoSleepTemp')?.value || '43', 10),
+      adminApiKey: document.getElementById('setAdminApiKey')?.value.trim() || ''
+    };
+    const res = await fetch('/api/settings', {
+      method: 'PUT',
+      headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(body)
     });
-  }
+    const json = await res.json();
+    if (json.success) {
+      showToast('Settings saved.');
+      fetchTelemetry();
+    } else showToast(json.error || 'Save failed');
+  });
 }
 
 // ----------------------------------------------------
-// SPA ROUTING & NAVIGATION
+// ROUTING
 // ----------------------------------------------------
 function initRouting() {
-  // Listen for hash changes
-  window.addEventListener('hashchange', () => {
-    const hash = window.location.hash.replace('#', '') || 'dashboard';
-    switchView(hash, false);
-  });
+  window.addEventListener('hashchange', handleHashRoute);
+  handleHashRoute();
+}
 
-  // Bind click events on all sidebar links
-  const navLinks = document.querySelectorAll('.rd-sidebar-nav [data-view]');
-  navLinks.forEach(link => {
-    link.addEventListener('click', (e) => {
-      e.preventDefault();
-      const view = link.getAttribute('data-view');
-      switchView(view);
-      // Close mobile menu if open
-      const sidebar = document.getElementById('appSidebar');
-      if (sidebar) sidebar.classList.remove('mobile-open');
-    });
-  });
-
-  // Initial view from URL hash
-  const initialHash = window.location.hash.replace('#', '') || 'dashboard';
-  switchView(initialHash, false);
+function handleHashRoute() {
+  const raw = (window.location.hash || '#dashboard').replace(/^#/, '');
+  if (raw.startsWith('project/')) {
+    const id = decodeURIComponent(raw.slice('project/'.length));
+    openProjectDetail(id, false);
+    return;
+  }
+  const view = BREADCRUMB_MAP[raw] ? raw : 'dashboard';
+  switchView(view, false);
 }
 
 function switchView(viewName, updateHash = true) {
   if (!BREADCRUMB_MAP[viewName]) viewName = 'dashboard';
   currentView = viewName;
+  if (viewName !== 'project') activeProjectId = null;
 
-  if (updateHash) {
-    window.location.hash = viewName;
-  }
+  if (updateHash) window.location.hash = viewName;
 
-  // Update Breadcrumbs
   const info = BREADCRUMB_MAP[viewName];
-  const bSection = document.getElementById('breadcrumbSection');
-  const bPage = document.getElementById('breadcrumbPage');
-  if (bSection) bSection.innerText = info.section;
-  if (bPage) bPage.innerText = info.page;
-
-  // Update Sidebar active item
-  document.querySelectorAll('.rd-sidebar-nav .rd-nav-item').forEach(el => {
-    if (el.getAttribute('data-view') === viewName) {
-      el.classList.add('active');
-    } else {
-      el.classList.remove('active');
-    }
-  });
-
-  // Switch View Container
-  document.querySelectorAll('.rd-view').forEach(view => {
-    view.classList.remove('active');
-  });
-  const targetView = document.getElementById(`view-${viewName}`);
-  if (targetView) {
-    targetView.classList.add('active');
+  const secEl = document.getElementById('breadcrumbSection');
+  const pageEl = document.getElementById('breadcrumbPage');
+  if (secEl) secEl.innerText = info.section;
+  if (pageEl) {
+    pageEl.innerText = viewName === 'project' && activeProjectDetail
+      ? activeProjectDetail.name
+      : info.page;
   }
 
-  // View-specific data fetching
+  document.querySelectorAll('.rd-nav-item').forEach((el) => {
+    const target = el.getAttribute('data-view');
+    el.classList.toggle('active', target === viewName || (viewName === 'project' && target === 'projects'));
+  });
+
+  document.querySelectorAll('.rd-view').forEach((v) => v.classList.remove('active'));
+  document.getElementById(`view-${viewName}`)?.classList.add('active');
+
   if (viewName === 'dashboard') {
     fetchTelemetry();
+    fetchNodes(false);
+    fetchProjects(true);
     fetchActivity();
-    fetchProjects(false);
   } else if (viewName === 'projects') {
-    fetchProjects();
+    fetchTelemetry();
+    fetchNodes(false);
+    fetchProjects(true);
+  } else if (viewName === 'nodes') {
+    fetchNodes(true);
   } else if (viewName === 'deployments') {
     fetchDeployments();
+  } else if (viewName === 'envgroups') {
+    fetchEnvGroups();
   } else if (viewName === 'networking') {
     fetchNetworking();
   } else if (viewName === 'monitoring') {
-    fetchTelemetry();
-    fetchProcesses();
-  } else if (viewName === 'devtools') {
-    fetchWebhooks();
+    fetchMonitoring();
   } else if (viewName === 'infrastructure') {
-    fetchHardwareDiagnostics();
+    fetchHardwareProfile();
+  } else if (viewName === 'devtools') {
+    fetchNodes(false);
+    fetchWebhooks();
+  } else if (viewName === 'activity') {
+    fetchActivity();
   } else if (viewName === 'settings') {
     fetchSettings();
   }
 }
 
-// ----------------------------------------------------
-// THEME SWITCHER
-// ----------------------------------------------------
-function initTheme() {
-  const savedTheme = localStorage.getItem('phonix_theme') || 'dark';
-  applyTheme(savedTheme);
-
-  const toggleBtn = document.getElementById('themeToggleBtn');
-  if (toggleBtn) {
-    toggleBtn.addEventListener('click', () => {
-      const isDark = document.body.getAttribute('data-theme') === 'dark';
-      const nextTheme = isDark ? 'light' : 'dark';
-      applyTheme(nextTheme);
-      localStorage.setItem('phonix_theme', nextTheme);
-    });
-  }
-}
-
-function applyTheme(theme) {
-  const icon = document.getElementById('themeToggleIcon');
-  const text = document.getElementById('themeToggleText');
-  const globalBg = document.getElementById('globalBgShaderIframe');
-  if (theme === 'dark') {
-    document.documentElement.setAttribute('data-theme', 'dark');
-    document.body.setAttribute('data-theme', 'dark');
-    if (icon) icon.innerText = '🌙';
-    if (text) text.innerText = 'Dark';
-    if (globalBg) globalBg.src = '/scene/?mode=dark&speed=0.20';
-  } else {
-    document.documentElement.removeAttribute('data-theme');
-    document.body.removeAttribute('data-theme');
-    if (icon) icon.innerText = '☀️';
-    if (text) text.innerText = 'Light';
-    if (globalBg) globalBg.src = '/scene/?mode=light&speed=0.20';
-  }
-}
-
-// ----------------------------------------------------
-// DATA FETCHING & SYNCHRONIZATION
-// ----------------------------------------------------
 async function fetchAllCoreData() {
   await Promise.all([
+    fetchNodes(false),
     fetchTelemetry(),
-    fetchProjects(false),
+    fetchProjects(true),
     fetchActivity(),
-    fetchNetworking()
+    fetchEnvGroups(),
+    fetchNetworking(),
+    fetchHardwareProfile()
   ]);
+  if (currentView === 'project' && activeProjectId) {
+    await refreshActiveProjectDetail(true);
+  }
 }
 
-// 1. Telemetry & Hardware Stats
+// ----------------------------------------------------
+// TELEMETRY & NODES
+// ----------------------------------------------------
+async function fetchNodes(render = true) {
+  try {
+    const res = await fetch('/api/nodes', { headers: getAuthHeaders() });
+    if (!res.ok) return;
+    const json = await res.json();
+    if (!json.success) return;
+    allNodesData = json.data || [];
+    updateNodeSelectorsAndBanner();
+    if (render) renderPhoneNodes();
+  } catch {}
+}
+
+function updateNodeSelectorsAndBanner() {
+  const onlineNodes = allNodesData.filter((n) => n.online);
+  const sideCountEl = document.getElementById('sidePhoneCount');
+  if (sideCountEl) sideCountEl.innerText = `${onlineNodes.length}/${allNodesData.length}`;
+
+  const badgeDot = document.getElementById('phoneBadgeDot');
+  const badgeText = document.getElementById('phoneBadgeText');
+  const nodePill = document.getElementById('activeNodeStatusPill');
+
+  if (onlineNodes.length > 0) {
+    if (badgeDot) badgeDot.style.background = '#10b981';
+    if (badgeText) badgeText.innerText = `${onlineNodes[0].name} (ON)`;
+    if (nodePill) { nodePill.className = 'rd-badge rd-badge-success ml-1'; nodePill.innerText = `Phone Online (${onlineNodes[0].name})`; }
+  } else if (allNodesData.length > 0) {
+    if (badgeDot) badgeDot.style.background = '#ef233c';
+    if (badgeText) badgeText.innerText = 'Phone Offline';
+    if (nodePill) { nodePill.className = 'rd-badge rd-badge-error ml-1'; nodePill.innerText = 'Phone Offline'; }
+  } else {
+    if (badgeDot) badgeDot.style.background = '#facc15';
+    if (badgeText) badgeText.innerText = 'Connect Phone';
+    if (nodePill) { nodePill.className = 'rd-badge rd-badge-warn ml-1'; nodePill.innerText = 'Local Host Ready'; }
+  }
+
+  const bannerTitle = document.getElementById('dashPhoneBannerTitle');
+  const bannerSub = document.getElementById('dashPhoneBannerSub');
+  const bannerActions = document.getElementById('dashPhoneBannerActions');
+  if (bannerTitle && bannerSub && bannerActions) {
+    if (onlineNodes.length > 0) {
+      const n = onlineNodes[0];
+      bannerTitle.innerText = `Connected Phone Server: ${n.name} (ONLINE)`;
+      bannerSub.innerText = `${n.deviceInfo?.platform || 'Termux'} (${n.deviceInfo?.arch || 'arm64'}) · ${n.runningCount} live site(s) · Stored on phone`;
+      bannerActions.innerHTML = `
+        <button type="button" onclick="openNewProjectModal('${n.id}')" class="px-4 py-2 rounded-xl bg-[#ef233c] hover:bg-[#d90429] text-white text-xs font-bold uppercase">+ Deploy to Phone</button>
+        <button type="button" onclick="openPhoneTerminal('${n.id}')" class="rd-mini-btn">Termux Shell</button>
+        <button type="button" onclick="shutdownPhoneNode('${n.id}', '${escapeJs(n.name)}')" class="rd-mini-btn" style="color:#ff6b81;">Turn Off Phone</button>
+      `;
+    } else if (allNodesData.length > 0) {
+      bannerTitle.innerText = `Phone Server Offline (${allNodesData[0].name})`;
+      bannerSub.innerText = 'Phone is turned off or Termux agent stopped. Phone-hosted websites currently return 503 Offline.';
+      bannerActions.innerHTML = `
+        <button type="button" onclick="switchView('nodes')" class="px-4 py-2 rounded-xl bg-[#ef233c] hover:bg-[#d90429] text-white text-xs font-bold uppercase">Reconnect Phone</button>
+        <button type="button" onclick="openConnectPhoneModal()" class="rd-mini-btn">+ Pair Another</button>
+      `;
+    } else {
+      bannerTitle.innerText = 'Connect Your Android Phone (Termux)';
+      bannerSub.innerText = 'Pair your phone so deployed websites & .env files live on your phone and go down when turned off.';
+      bannerActions.innerHTML = `<button type="button" onclick="openConnectPhoneModal()" class="px-4 py-2 rounded-xl bg-[#ef233c] hover:bg-[#d90429] text-white text-xs font-bold uppercase">+ Pair Phone</button>`;
+    }
+  }
+
+  const nodeSelect = document.getElementById('projectNodeId');
+  if (nodeSelect) {
+    const prev = nodeSelect.value;
+    const opts = allNodesData.map((n) => `<option value="${n.id}">${n.online ? '📱 ' + escapeHtml(n.name) + ' (ONLINE)' : '📴 ' + escapeHtml(n.name) + ' (OFFLINE)'}</option>`).join('');
+    nodeSelect.innerHTML = `${opts}<option value="local">🖥️ Local Host Server</option>`;
+    if (prev && [...nodeSelect.options].some((o) => o.value === prev)) nodeSelect.value = prev;
+    else if (onlineNodes.length > 0) nodeSelect.value = onlineNodes[0].id;
+  }
+
+  const termSelect = document.getElementById('terminalNodeSelect');
+  if (termSelect) {
+    const prevT = termSelect.value;
+    const opts = allNodesData.map((n) => `<option value="${n.id}" ${n.online ? '' : 'disabled'}>📱 ${escapeHtml(n.name)} (${n.online ? 'ONLINE' : 'OFFLINE'})</option>`).join('');
+    termSelect.innerHTML = `${opts}<option value="local">🖥️ Local Host</option>`;
+    if (prevT && [...termSelect.options].some((o) => o.value === prevT && !o.disabled)) termSelect.value = prevT;
+    else if (onlineNodes.length > 0) termSelect.value = onlineNodes[0].id;
+  }
+}
+
+function renderPhoneNodes() {
+  const grid = document.getElementById('phoneNodesGrid');
+  if (!grid) return;
+  if (allNodesData.length === 0) {
+    grid.innerHTML = `<div class="md:col-span-2 glass-card rounded-2xl p-8 text-center space-y-3"><h3 class="text-lg font-bold font-manrope text-white">No Phone Servers Paired</h3><p class="text-xs font-mono text-zinc-400">Click "+ Pair New Phone" and paste the command in Termux on your phone.</p><button type="button" onclick="openConnectPhoneModal()" class="px-5 py-2.5 rounded-xl bg-[#ef233c] hover:bg-[#d90429] text-white text-xs font-bold uppercase">+ Pair New Phone</button></div>`;
+    return;
+  }
+
+  grid.innerHTML = allNodesData.map((n) => {
+    const batt = n.telemetry?.battery;
+    const mem = n.telemetry?.memory;
+    return `
+      <div class="rd-project-card space-y-4">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h3 class="text-base font-bold font-manrope text-white flex items-center gap-2">
+              <iconify-icon icon="lucide:smartphone" class="w-4 h-4 text-[#ef233c]"></iconify-icon>
+              <span>${escapeHtml(n.name)}</span>
+              <span class="rd-badge ${n.online ? 'rd-badge-success' : 'rd-badge-error'}">${n.online ? 'ONLINE' : 'OFFLINE'}</span>
+            </h3>
+            <div class="text-[11px] font-mono text-zinc-400 mt-1">${escapeHtml(n.deviceInfo?.platform || 'Android Termux')} · ${escapeHtml(n.deviceInfo?.arch || 'arm64')} · IP ${escapeHtml(n.deviceInfo?.ip || '--')}</div>
+          </div>
+          <span class="rd-badge rd-badge-neutral">${escapeHtml(n.pairCode)}</span>
+        </div>
+        <div class="rd-metrics-grid-3 text-xs font-mono">
+          <div class="p-2.5 rounded-xl bg-black/50 border border-white/5"><div class="text-zinc-500 text-[10px]">Battery</div><div class="font-bold text-white">${batt ? `${batt.percentage}% · ${batt.temperature}°C` : '--'}</div></div>
+          <div class="p-2.5 rounded-xl bg-black/50 border border-white/5"><div class="text-zinc-500 text-[10px]">RAM</div><div class="font-bold text-white">${mem ? `${mem.used}/${mem.total} MB` : '--'}</div></div>
+          <div class="p-2.5 rounded-xl bg-black/50 border border-white/5"><div class="text-zinc-500 text-[10px]">Sites Live</div><div class="font-bold text-white">${n.runningCount}/${n.projectCount}</div></div>
+        </div>
+        <div class="p-2.5 rounded-xl bg-black/60 border border-white/10 font-mono text-[11px] text-zinc-300 flex items-center justify-between gap-2">
+          <span class="truncate">${escapeHtml(n.connectCommand)}</span>
+          <button type="button" onclick="copyText('${escapeJs(n.connectCommand)}')" class="rd-mini-btn shrink-0">Copy</button>
+        </div>
+        <div class="flex flex-wrap gap-2 pt-2 border-t border-white/5">
+          ${n.online ? `
+            <button type="button" onclick="openNewProjectModal('${n.id}')" class="rd-mini-btn rd-mini-btn-primary">+ Deploy Site</button>
+            <button type="button" onclick="openPhoneTerminal('${n.id}')" class="rd-mini-btn">Termux Shell</button>
+            <button type="button" onclick="shutdownPhoneNode('${n.id}', '${escapeJs(n.name)}')" class="rd-mini-btn" style="color:#ff6b81;">Turn Off Phone</button>
+          ` : `<button type="button" onclick="showNodePairDetails('${n.id}')" class="rd-mini-btn">Reconnect Command</button>`}
+          <button type="button" onclick="deletePhoneNode('${n.id}', '${escapeJs(n.name)}')" class="rd-mini-btn">Remove</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
 async function fetchTelemetry() {
   try {
     const res = await fetch('/api/telemetry');
     const json = await res.json();
     if (!json.success) return;
+    const d = json.data;
+    const batt = d.battery || {};
+    const mem = d.memory || {};
+    const stor = d.storage || {};
 
-    const data = json.data;
-    const batt = data.battery;
-    const mem = data.memory;
-    const storage = data.storage || { percentage: 35, freeGB: 40, totalGB: 64 };
+    const wsEl = document.getElementById('workspaceTitle');
+    if (wsEl) wsEl.innerText = d.activeNodeName ? `${d.activeNodeName} (${d.workspaceName || 'Edge'})` : (d.workspaceName || 'PhonixPaaS Edge Cluster');
+    const archEl = document.getElementById('workspaceArchTag');
+    if (archEl) archEl.innerText = d.phoneConnected ? '(Phone Connected)' : '(Local Host Mode)';
 
-    // Workspace Title & Avatar
-    if (data.workspaceName) {
-      const titleEl = document.getElementById('workspaceTitle');
-      const avatarEl = document.getElementById('workspaceAvatar');
-      if (titleEl) titleEl.innerText = data.workspaceName;
-      if (avatarEl) avatarEl.innerText = data.workspaceName.charAt(0).toUpperCase();
-    }
+    const battStatusEl = document.getElementById('statBatteryStatusBadge');
+    if (battStatusEl) battStatusEl.innerText = String(batt.status || 'READY').toUpperCase();
 
-    // Topbar Pill
-    const topbarBatt = document.getElementById('topbarBattery');
-    const topbarTemp = document.getElementById('topbarTemp');
-    if (topbarBatt) topbarBatt.innerText = `${batt.percentage}%`;
-    if (topbarTemp) topbarTemp.innerText = `${batt.temperature}°C`;
+    const topBattEl = document.getElementById('topbarBattery');
+    const topTempEl = document.getElementById('topbarTemp');
+    if (topBattEl) topBattEl.innerText = `${batt.percentage ?? '--'}%`;
+    if (topTempEl) topTempEl.innerText = `${batt.temperature ?? '--'}°C`;
 
-    const dot = document.getElementById('telemetryDot');
-    if (dot) {
-      dot.style.background = batt.temperature > 42 ? '#ef233c' : (batt.temperature > 38 ? '#f59e0b' : '#10b981');
-    }
-
-    // Dashboard 4 Metric Cards
-    const statBattVal = document.getElementById('statBatteryVal');
-    const statBattSub = document.getElementById('statBatterySub');
+    const statBattEl = document.getElementById('statBatteryVal');
     const statBattBar = document.getElementById('statBatteryBar');
-    const statBattBadge = document.getElementById('statBatteryStatusBadge');
-    if (statBattVal) statBattVal.innerText = `${batt.percentage}%`;
-    if (statBattSub) statBattSub.innerText = `Temp: ${batt.temperature}°C · Cell: ${batt.voltage || '4.1V'}`;
-    if (statBattBar) statBattBar.style.width = `${batt.percentage}%`;
-    if (statBattBadge) statBattBadge.innerText = batt.status;
+    const statBattSub = document.getElementById('statBatterySub');
+    if (statBattEl) statBattEl.innerText = `${batt.percentage ?? '--'}%`;
+    if (statBattBar) statBattBar.style.width = `${Math.min(100, Math.max(0, batt.percentage || 0))}%`;
+    if (statBattSub) statBattSub.innerText = `Temp: ${batt.temperature ?? '--'}°C · ${batt.status || 'UNKNOWN'}`;
 
-    // RAM Card
-    const statRamVal = document.getElementById('statRamVal');
-    const statRamSub = document.getElementById('statRamSub');
+    const ramPct = mem.total ? Math.round((mem.used / mem.total) * 100) : 0;
+    const statRamEl = document.getElementById('statRamVal');
+    const statRamPctEl = document.getElementById('statRamPercent');
     const statRamBar = document.getElementById('statRamBar');
-    const statRamPercent = document.getElementById('statRamPercent');
-    if (statRamVal) statRamVal.innerText = `${mem.used} MB`;
-    if (statRamSub) statRamSub.innerText = `Free: ${mem.free} MB of ${mem.total} MB`;
-    if (statRamBar) statRamBar.style.width = `${mem.percentage}%`;
-    if (statRamPercent) statRamPercent.innerText = `${mem.percentage}%`;
+    const statRamSub = document.getElementById('statRamSub');
+    if (statRamEl) statRamEl.innerText = `${mem.used ?? '--'} MB`;
+    if (statRamPctEl) statRamPctEl.innerText = `${ramPct}%`;
+    if (statRamBar) statRamBar.style.width = `${Math.min(100, Math.max(0, ramPct))}%`;
+    if (statRamSub) statRamSub.innerText = `${mem.free ?? '--'} MB free of ${mem.total ?? '--'} MB`;
 
-    // Storage Card
-    const statStoreVal = document.getElementById('statStorageVal');
-    const statStoreSub = document.getElementById('statStorageSub');
-    const statStoreBar = document.getElementById('statStorageBar');
-    const statStorePercent = document.getElementById('statStoragePercent');
-    if (statStoreVal) statStoreVal.innerText = `${storage.freeGB} GB`;
-    if (statStoreSub) statStoreSub.innerText = `Free of ${storage.totalGB} GB on flash`;
-    if (statStoreBar) statStoreBar.style.width = `${storage.percentage}%`;
-    if (statStorePercent) statStorePercent.innerText = `${storage.percentage}% used`;
+    const storPct = stor.percentage || 0;
+    const statStorEl = document.getElementById('statStorageVal');
+    const statStorPctEl = document.getElementById('statStoragePercent');
+    const statStorBar = document.getElementById('statStorageBar');
+    const statStorSub = document.getElementById('statStorageSub');
+    if (statStorEl) statStorEl.innerText = `${stor.usedGB ?? '--'} GB`;
+    if (statStorPctEl) statStorPctEl.innerText = `${storPct}%`;
+    if (statStorBar) statStorBar.style.width = `${Math.min(100, Math.max(0, storPct))}%`;
+    if (statStorSub) statStorSub.innerText = `${stor.freeGB ?? '--'} GB free of ${stor.totalGB ?? '--'} GB`;
 
-    // Tunnel Ingress status in Dashboard
-    const tunnel = data.tunnel;
-    const dashTunnelUrl = document.getElementById('dashTunnelUrl');
-    const dashTunnelBtn = document.getElementById('dashTunnelToggleBtn');
-    if (dashTunnelUrl) {
-      if (tunnel.active && tunnel.url) {
-        dashTunnelUrl.innerHTML = `<a href="${tunnel.url}" target="_blank" style="color:var(--rd-brand-purple); text-decoration:underline;">${tunnel.url} ↗</a>`;
-        if (dashTunnelBtn) dashTunnelBtn.innerText = 'Stop Tunnel';
+    const tunnelEl = document.getElementById('dashTunnelUrl');
+    const tunnelBtn = document.getElementById('dashTunnelToggleBtn');
+    if (tunnelEl && tunnelBtn) {
+      if (d.tunnel?.active && d.tunnel?.url) {
+        tunnelEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span><a href="${escapeHtml(d.tunnel.url)}" target="_blank" class="text-[#ff6b81] underline truncate max-w-[220px]">${escapeHtml(d.tunnel.url)}</a>`;
+        tunnelBtn.innerText = 'Stop Tunnel';
       } else {
-        dashTunnelUrl.innerText = 'Tunnel is Standby (Private)';
-        if (dashTunnelBtn) dashTunnelBtn.innerText = 'Start Tunnel';
+        tunnelEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-[#ef233c]"></span><span class="truncate max-w-[220px]">Tunnel: inactive (Proxy Active)</span>`;
+        tunnelBtn.innerText = 'Start Tunnel';
       }
     }
-
-    // Monitoring View Specific Elements
-    const monBattPct = document.getElementById('monBatteryPct');
-    const monBattTemp = document.getElementById('monBatteryTemp');
-    const monBattVolt = document.getElementById('monBatteryVolt');
-    const monBattStatus = document.getElementById('monBatteryStatus');
-    if (monBattPct) monBattPct.innerText = `${batt.percentage}%`;
-    if (monBattTemp) monBattTemp.innerText = `${batt.temperature}°C`;
-    if (monBattVolt) monBattVolt.innerText = batt.voltage || '4.15V';
-    if (monBattStatus) monBattStatus.innerText = `${batt.status} (${batt.plugged})`;
-
-  } catch (err) {
-    console.error('Failed to fetch telemetry:', err);
-  }
+  } catch {}
 }
 
-// 2. Projects & Services
-async function fetchProjects(render = true) {
+async function fetchHardwareProfile() {
   try {
-    const res = await fetch('/api/projects');
+    const res = await fetch('/api/telemetry/hardware');
     const json = await res.json();
     if (!json.success) return;
+    const h = json.data || {};
+    const nodeEl = document.getElementById('infraNode');
+    const archEl = document.getElementById('infraArch');
+    const osEl = document.getElementById('infraOs');
+    const cpuEl = document.getElementById('infraCpu');
+    if (nodeEl) nodeEl.innerText = h.remoteNodeName ? `${h.remoteNodeName} (${h.cpuModel || 'ARM64'})` : (h.cpuModel || h.hostname || '--');
+    if (archEl) archEl.innerText = h.arch || '--';
+    if (osEl) osEl.innerText = h.platform || '--';
+    if (cpuEl) cpuEl.innerText = `${h.cpuCores || '--'} Cores · Node ${h.nodeVersion || ''}`;
+  } catch {}
+}
 
+async function fetchMonitoring() {
+  try {
+    const [telRes, procRes, actRes] = await Promise.all([
+      fetch('/api/telemetry').then((r) => r.json()),
+      fetch('/api/telemetry/processes').then((r) => r.json()),
+      fetch('/api/activity?limit=25').then((r) => r.json())
+    ]);
+    await fetchHardwareProfile();
+    if (telRes.success) {
+      const b = telRes.data.battery || {};
+      const stEl = document.getElementById('monBatteryStatus');
+      const pctEl = document.getElementById('monBatteryPct');
+      const tmpEl = document.getElementById('monBatteryTemp');
+      const vltEl = document.getElementById('monBatteryVolt');
+      const lblEl = document.getElementById('monNodeLabel');
+      if (stEl) stEl.innerText = b.status || '--';
+      if (pctEl) pctEl.innerText = `${b.percentage ?? '--'}%`;
+      if (tmpEl) tmpEl.innerText = `${b.temperature ?? '--'}°C`;
+      if (vltEl) vltEl.innerText = b.voltage || '4.15V';
+      if (lblEl) lblEl.innerText = telRes.data.activeNodeName ? `Phone: ${telRes.data.activeNodeName}` : 'Local Host Hardware';
+    }
+    const procsBody = document.getElementById('processesTableBody');
+    if (procsBody && procRes.success) {
+      procsBody.innerHTML = (procRes.data || []).map((p) => `
+        <tr>
+          <td class="p-2.5 text-[#ff6b81]">${escapeHtml(String(p.pid || '--'))}</td>
+          <td class="p-2.5 font-bold text-white">${escapeHtml(p.name || p.projectId)}</td>
+          <td class="p-2.5">${escapeHtml(p.nodeName || 'Local Host')}</td>
+          <td class="p-2.5">:${p.port}</td>
+          <td class="p-2.5">${p.uptimeSeconds || 0}s</td>
+          <td class="p-2.5"><span class="rd-badge rd-badge-success">${escapeHtml(p.status || 'RUNNING')}</span></td>
+        </tr>
+      `).join('') || '<tr><td colspan="6" class="p-4 text-center text-zinc-500">No active site processes running right now.</td></tr>';
+    }
+    const termOut = document.getElementById('terminalOutput');
+    if (termOut && actRes.success) {
+      termOut.innerHTML = (actRes.data || []).map((a) => `
+        <div><span class="text-zinc-500">[${new Date(a.timestamp).toLocaleTimeString()}]</span> <span class="text-[#ef233c]">${escapeHtml(a.type)}</span> <strong class="text-white">${escapeHtml(a.title)}</strong> — ${escapeHtml(a.message)}</div>
+      `).join('') || '<div class="text-zinc-500">No system events recorded yet.</div>';
+    }
+  } catch {}
+}
+
+// ----------------------------------------------------
+// PROJECTS LIST
+// ----------------------------------------------------
+async function fetchProjects(render = true) {
+  try {
+    const res = await fetch('/api/projects', { headers: getAuthHeaders() });
+    const json = await res.json();
+    if (!json.success) return;
     allProjectsData = json.data || [];
 
-    // Update Counts
-    const countAll = document.getElementById('countAll');
-    const countRunning = document.getElementById('countRunning');
-    const countStopped = document.getElementById('countStopped');
-    const runningCount = allProjectsData.filter(p => p.isRunning).length;
+    const total = allProjectsData.length;
+    const running = allProjectsData.filter((p) => p.isRunning).length;
+    const stopped = total - running;
 
-    if (countAll) countAll.innerText = allProjectsData.length;
-    if (countRunning) countRunning.innerText = runningCount;
-    if (countStopped) countStopped.innerText = allProjectsData.length - runningCount;
+    const cAll = document.getElementById('countAll');
+    const cRun = document.getElementById('countRunning');
+    const cStop = document.getElementById('countStopped');
+    const cSide = document.getElementById('sideProjectCount');
+    const cBadge = document.getElementById('statActiveServices');
+    const cBar = document.getElementById('statServicesBar');
+    if (cAll) cAll.innerText = total;
+    if (cRun) cRun.innerText = running;
+    if (cStop) cStop.innerText = stopped;
+    if (cSide) cSide.innerText = total;
+    if (cBadge) cBadge.innerText = `${running} Live`;
+    if (cBar) cBar.style.width = total ? `${Math.round((running / total) * 100)}%` : '0%';
 
-    const statActive = document.getElementById('statActiveServices');
-    if (statActive) statActive.innerText = `${runningCount} / ${allProjectsData.length}`;
-
-    // Populate Domain Modal Select
-    const domainSelect = document.getElementById('newDomainService');
-    if (domainSelect) {
-      domainSelect.innerHTML = allProjectsData.map(p => 
-        `<option value="${p.id}:${p.port}">${p.name} (Port ${p.port})</option>`
-      ).join('');
+    const domSel = document.getElementById('newDomainService');
+    if (domSel) {
+      domSel.innerHTML = allProjectsData.map((p) => `<option value="${p.id}:${p.port}">${escapeHtml(p.name)} (:${p.port})</option>`).join('');
     }
+    if (render) renderProjects(allProjectsData);
+  } catch {}
+}
 
-    if (render) {
-      renderProjects(allProjectsData);
-    }
+function buildProjectCardHtml(p) {
+  let badgeClass = 'rd-badge-neutral';
+  let badgeText = 'STOPPED';
+  if (p.nodeId !== 'local' && !p.nodeOnline) { badgeClass = 'rd-badge-error'; badgeText = 'PHONE OFFLINE'; }
+  else if (p.isRunning) { badgeClass = 'rd-badge-success'; badgeText = 'LIVE'; }
+  else if (p.status === 'ERROR') { badgeClass = 'rd-badge-error'; badgeText = 'ERROR'; }
 
-    // Check if arriving from successful deployment flow
-    if (recentlyDeployedProjectId) {
-      const targetId = recentlyDeployedProjectId;
-      const deployedProj = allProjectsData.find(p => p.id === targetId);
-      if (deployedProj) {
-        const toast = document.getElementById('deploymentSuccessToast');
-        const toastMsg = document.getElementById('deploymentSuccessToastMsg');
-        if (toast && toastMsg) {
-          toast.style.display = 'flex';
-          toastMsg.innerText = `Service "${deployedProj.name}" was successfully deployed and is running live on port :${deployedProj.port}!`;
-        }
-        // Open live logs for the project so the user sees deployment info & status immediately
-        setTimeout(() => {
-          openLogsModal(deployedProj.id, deployedProj.name);
-        }, 500);
-      }
-      recentlyDeployedProjectId = null;
-    }
-  } catch (err) {
-    console.error('Failed to fetch projects:', err);
-  }
+  const shareUrl = p.shareUrl || `/site/${p.id}/`;
+  const hostLabel = p.nodeId !== 'local' ? `Phone: ${p.nodeName}` : 'Local Host';
+
+  return `
+    <div class="rd-project-card flex flex-col justify-between gap-3.5 cursor-pointer" onclick="openProjectDetail('${p.id}')">
+      <div class="space-y-1.5">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <h3 class="text-sm sm:text-base font-bold font-manrope text-white truncate">${escapeHtml(p.name)}</h3>
+            <div class="text-[11px] font-mono text-zinc-400 mt-0.5 truncate">${escapeHtml(hostLabel)} · :${p.port} · ${escapeHtml(p.category || 'app')}</div>
+          </div>
+          <span class="rd-badge ${badgeClass}">${badgeText}</span>
+        </div>
+        <div class="text-[11px] font-mono text-zinc-500 truncate">${escapeHtml(p.gitUrl || (p.sourceType === 'upload' ? 'Uploaded Files / ZIP' : 'Hosted Project'))}</div>
+      </div>
+
+      <div class="space-y-2.5" onclick="event.stopPropagation()">
+        <div class="p-2 rounded-xl bg-black/60 border border-white/10 flex items-center justify-between gap-2 text-[11px] font-mono">
+          <a href="${escapeHtml(shareUrl)}" target="_blank" class="truncate underline ${p.isRunning ? 'text-emerald-400' : 'text-[#ff6b81]'}">${escapeHtml(shareUrl.replace(/^https?:\/\//, ''))}</a>
+          <button type="button" onclick="copyText('${escapeJs(shareUrl)}')" class="rd-mini-btn shrink-0">Copy</button>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between pt-2 border-t border-white/5 text-[11px] font-mono text-zinc-400 gap-2">
+          <span>${p.metrics?.totalRequests || 0} reqs · ${p.deployments?.length || 0} deploys</span>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="openProjectTabQuick('${p.id}', 'logs')" class="rd-mini-btn">Logs</button>
+            <button type="button" onclick="openProjectTabQuick('${p.id}', 'env')" class="rd-mini-btn">.env</button>
+            <button type="button" onclick="openProjectDetail('${p.id}')" class="rd-mini-btn">Manage →</button>
+            <button type="button" onclick="toggleProjectPower('${p.id}', ${!p.isRunning})" class="rd-mini-btn" style="color:${p.isRunning ? '#ff6b81' : '#34d399'};">${p.isRunning ? 'Stop' : 'Start'}</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
 }
 
 function renderProjects(projects) {
-  const container = document.getElementById('projectsGrid');
-  if (!container) return;
-  const hostname = window.location.hostname || 'localhost';
+  const q = (document.getElementById('projectSearchInput')?.value || '').trim().toLowerCase();
 
-  // Apply Search filter
-  const searchInput = document.getElementById('projectSearchInput');
-  const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
-
-  let filtered = projects.filter(p => {
-    const matchesSearch = !query || p.name.toLowerCase().includes(query) || (p.gitUrl && p.gitUrl.toLowerCase().includes(query));
-    if (!matchesSearch) return false;
-
+  const filtered = projects.filter((p) => {
+    if (q && !p.name.toLowerCase().includes(q) && !(p.gitUrl || '').toLowerCase().includes(q)) return false;
     if (currentFilter === 'running') return p.isRunning;
     if (currentFilter === 'stopped') return !p.isRunning;
-    if (currentFilter === 'web-service') return p.category === 'web-service' || !p.category;
     if (currentFilter === 'static-site') return p.category === 'static-site';
     if (currentFilter === 'api') return p.category === 'api';
     return true;
   });
 
-  let cardsHtml = filtered.map(p => {
-    let statusText = '✓ All services are up and running';
-    let statusClass = 'rd-status-banner';
-
-    if (!p.isRunning && p.status === 'STOPPED') {
-      statusText = '⏸ Service is in standby';
-      statusClass = 'rd-status-banner standby';
-    } else if (p.status === 'BUILDING') {
-      statusText = '⚙ Building deployment...';
-      statusClass = 'rd-status-banner';
-    } else if (p.status === 'ERROR') {
-      statusText = '✕ Service encountered an error';
-      statusClass = 'rd-status-banner error';
-    }
-
-    const localUrl = `http://${hostname}:${p.port}`;
-    const gitSource = p.gitUrl ? p.gitUrl.replace('https://github.com/', '') : 'Local Project';
-    const categoryLabel = p.category ? p.category.toUpperCase().replace('-', ' ') : 'WEB SERVICE';
-
-    return `
-      <div class="rd-project-card" id="project-${p.id}">
-        <div>
-          <div class="rd-card-header-row">
-            <div>
-              <h3 class="rd-card-project-name">${p.name}</h3>
-              <span class="rd-badge rd-badge-neutral" style="font-size: 10px; margin-top: 3px;">${categoryLabel}</span>
-            </div>
-            <button class="rd-card-menu-btn" onclick="openLogsModal('${p.id}', '${p.name}')" title="View Logs">···</button>
-          </div>
-          <div style="font-size: 11px; color: var(--rd-text-sub); margin-top: 6px; font-family: monospace;">
-            ${gitSource}
-          </div>
-        </div>
-
-        <div>
-          <div class="${statusClass}">
-            ${statusText}
-          </div>
-
-          <!-- Public Shareable Link Row -->
-          <div style="margin: 8px 0; padding: 6px 10px; background: rgba(0, 0, 0, 0.25); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 6px; display: flex; align-items: center; justify-content: space-between; gap: 6px;">
-            <div style="display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden;">
-              <span style="font-size: 11px;">🌐</span>
-              <a href="${p.publicUrl || localUrl}" target="_blank" style="font-size: 11px; font-family: var(--rd-font-mono); color: var(--rd-brand-plasma-trail); text-decoration: underline; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;" title="${p.publicUrl || localUrl}">
-                ${p.publicUrl ? p.publicUrl.replace(/^https?:\/\//, '') : `localhost:${p.port}`}
-              </a>
-            </div>
-            <button class="rd-mini-btn" style="padding: 2px 8px; font-size: 10px; background: var(--rd-brand-purple); color: #ffffff; white-space: nowrap;" onclick="copyPublicShareLink('${p.publicUrl || localUrl}')">
-              Copy Link
-            </button>
-          </div>
-
-          <div class="rd-card-footer-row">
-            <a href="${p.publicUrl || localUrl}" target="_blank" class="rd-card-port-link">${p.publicUrl ? 'Live Ingress ↗' : `:${p.port} ↗`}</a>
-            <div class="rd-card-actions-mini">
-              <button class="rd-mini-btn" onclick="openLogsModal('${p.id}', '${p.name}')">Logs</button>
-              <button class="rd-mini-btn" onclick="openEnvModal('${p.id}', '${p.name}')">Env</button>
-              <button class="rd-mini-btn" onclick="redeployProject('${p.id}')">Deploy</button>
-              <button class="rd-mini-btn" style="color: #ef233c;" onclick="deleteProject('${p.id}', '${p.name}')">✕</button>
-              <button class="rd-mini-btn" style="${p.isRunning ? 'color:#ef233c; font-weight:600;' : 'color:var(--rd-text-sub);'}" onclick="toggleProjectPower('${p.id}', ${!p.isRunning})">
-                ${p.isRunning ? '🟢 Active' : '⏸ Sleep'}
-              </button>
-            </div>
-          </div>
-        </div>
+  const createCard = `
+    <div class="rd-create-project-card" onclick="openNewProjectModal()">
+      <div class="w-10 h-10 rounded-full bg-[#ef233c]/15 border border-[#ef233c]/40 flex items-center justify-center text-[#ef233c]">
+        <iconify-icon icon="lucide:plus" class="w-5 h-5"></iconify-icon>
       </div>
-    `;
-  }).join('');
-
-  // Append "+ Create new project" card
-  cardsHtml += `
-    <div class="rd-create-project-card" onclick="openModal('newProjectModal')">
-      <span>+ Create new service</span>
+      <div class="text-sm font-bold font-manrope text-white">Deploy New Website</div>
+      <div class="text-[11px] font-mono text-zinc-400 text-center">Git repo, folder, or .zip directly to your phone</div>
     </div>
   `;
 
-  container.innerHTML = cardsHtml;
-}
-
-// 3. Deployments View
-async function fetchDeployments() {
-  try {
-    const res = await fetch('/api/deployments');
-    const json = await res.json();
-    if (!json.success) return;
-
-    const tbody = document.getElementById('deploymentsTableBody');
-    if (!tbody) return;
-
-    const deployments = json.data || [];
-    if (deployments.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="7" class="rd-td" style="text-align: center; color: var(--rd-text-sub);">No deployments recorded yet.</td></tr>`;
-      return;
-    }
-
-    tbody.innerHTML = deployments.map(d => {
-      const statusBadge = d.status === 'SUCCESS' 
-        ? `<span class="rd-badge rd-badge-success">Success</span>`
-        : `<span class="rd-badge rd-badge-error">Failed</span>`;
-      
-      const commitHash = d.commit?.hash ? d.commit.hash.substring(0, 7) : 'manual';
-      const commitMsg = d.commit?.message || 'Dashboard triggered deploy';
-
-      return `
-        <tr class="rd-tr">
-          <td class="rd-td" style="font-family: var(--rd-font-mono); font-weight: 600;">${d.version}</td>
-          <td class="rd-td" style="font-weight: 500;">${d.projectName || d.projectId}</td>
-          <td class="rd-td">
-            <span style="font-family: var(--rd-font-mono); font-size: 11px; color: var(--rd-brand-purple);">${commitHash}</span>
-            <span style="color: var(--rd-text-muted); font-size: 12px; margin-left: 6px;">${commitMsg}</span>
-          </td>
-          <td class="rd-td">${statusBadge}</td>
-          <td class="rd-td" style="font-family: var(--rd-font-mono); font-size: 11px;">${d.duration || '2.1s'}</td>
-          <td class="rd-td" style="font-size: 12px; color: var(--rd-text-sub);">${new Date(d.deployedAt).toLocaleString()}</td>
-          <td class="rd-td" style="text-align: right;">
-            <button class="rd-mini-btn" onclick="openLogsModal('${d.projectId}', '${d.projectName || d.projectId}')">Logs</button>
-            <button class="rd-mini-btn" onclick="rollbackProject('${d.projectId}', '${d.id}')">Rollback</button>
-          </td>
-        </tr>
-      `;
-    }).join('');
-  } catch (err) {
-    console.error('Failed to fetch deployments:', err);
+  const dashGrid = document.getElementById('projectsGrid');
+  if (dashGrid) {
+    dashGrid.innerHTML = (projects.length === 0
+      ? createCard
+      : projects.slice(0, 4).map(buildProjectCardHtml).join('') + (projects.length < 4 ? createCard : ''));
   }
-}
 
-// 4. Networking View (Tunnels, Ports, Domains)
-async function fetchNetworking() {
-  try {
-    // 1. Ports
-    const resPorts = await fetch('/api/networking/ports');
-    const jsonPorts = await resPorts.json();
-    if (jsonPorts.success) {
-      const tbody = document.getElementById('portsTableBody');
-      if (tbody) {
-        tbody.innerHTML = jsonPorts.data.map(p => `
-          <tr class="rd-tr">
-            <td class="rd-td" style="font-family: var(--rd-font-mono); font-weight: 600; color: var(--rd-brand-purple);">:${p.port}</td>
-            <td class="rd-td">${p.projectName}</td>
-            <td class="rd-td"><span class="rd-badge rd-badge-neutral">${p.protocol}</span></td>
-            <td class="rd-td">
-              <span class="rd-badge ${p.status === 'LISTENING' ? 'rd-badge-success' : 'rd-badge-neutral'}">
-                ${p.status}
-              </span>
-            </td>
-            <td class="rd-td">
-              <a href="${p.localUrl}" target="_blank" style="color: var(--rd-brand-purple); text-decoration: underline; font-family: monospace;">${p.localUrl} ↗</a>
-            </td>
-          </tr>
-        `).join('');
-      }
-    }
-
-    // 2. Domains
-    const resDom = await fetch('/api/networking/domains');
-    const jsonDom = await resDom.json();
-    if (jsonDom.success) {
-      const tbody = document.getElementById('domainsTableBody');
-      if (tbody) {
-        if (jsonDom.data.length === 0) {
-          tbody.innerHTML = `<tr><td colspan="5" class="rd-td" style="text-align: center; color: var(--rd-text-sub);">No custom domains configured.</td></tr>`;
-        } else {
-          tbody.innerHTML = jsonDom.data.map(d => `
-            <tr class="rd-tr">
-              <td class="rd-td" style="font-weight: 600; font-family: var(--rd-font-mono);">${d.domain}</td>
-              <td class="rd-td">${d.projectId || 'General'}</td>
-              <td class="rd-td" style="font-family: monospace;">:${d.port}</td>
-              <td class="rd-td"><span class="rd-badge rd-badge-success">${d.sslStatus || 'ACTIVE'}</span></td>
-              <td class="rd-td" style="text-align: right;">
-                <button class="rd-mini-btn" style="color: #d90429;" onclick="deleteDomain('${d.id}')">Remove</button>
-              </td>
-            </tr>
-          `).join('');
-        }
-      }
-    }
-
-    // 3. Tunnel Status
-    const resTunnel = await fetch('/api/tunnel');
-    const jsonTunnel = await resTunnel.json();
-    if (jsonTunnel.success) {
-      const t = jsonTunnel.data;
-      const badge = document.getElementById('netTunnelBadge');
-      const btn = document.getElementById('btnStartTunnelNet');
-      if (badge) {
-        badge.className = t.active ? 'rd-badge rd-badge-success' : 'rd-badge rd-badge-neutral';
-        badge.innerText = t.active ? `Connected (${t.url || 'Live'})` : 'Disconnected';
-      }
-      if (btn) {
-        btn.innerText = t.active ? 'Stop Tunnel Service' : 'Start Cloudflare Tunnel';
-      }
-    }
-  } catch (err) {
-    console.error('Failed to fetch networking data:', err);
-  }
-}
-
-// 5. Monitoring Processes
-async function fetchProcesses() {
-  try {
-    const res = await fetch('/api/telemetry/processes');
-    const json = await res.json();
-    if (!json.success) return;
-
-    const tbody = document.getElementById('processesTableBody');
-    if (!tbody) return;
-
-    if (json.data.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="5" class="rd-td" style="text-align: center; color: var(--rd-text-sub);">No running application processes.</td></tr>`;
-      return;
-    }
-
-    tbody.innerHTML = json.data.map(p => `
-      <tr class="rd-tr">
-        <td class="rd-td" style="font-family: var(--rd-font-mono);">${p.pid}</td>
-        <td class="rd-td" style="font-weight: 500;">${p.name}</td>
-        <td class="rd-td" style="font-family: var(--rd-font-mono);">:${p.port}</td>
-        <td class="rd-td">${p.uptimeSeconds}s</td>
-        <td class="rd-td"><span class="rd-badge rd-badge-success">RUNNING</span></td>
-      </tr>
-    `).join('');
-  } catch (err) {
-    console.error('Failed to fetch processes:', err);
-  }
-}
-
-// 6. Activity Feed
-async function fetchActivity() {
-  try {
-    const res = await fetch('/api/activity');
-    const json = await res.json();
-    if (!json.success) return;
-
-    const list = document.getElementById('dashboardActivityList');
-    if (!list) return;
-
-    if (json.data.length === 0) {
-      list.innerHTML = `<p style="color: var(--rd-text-sub); font-size: 12px;">No activity logged yet.</p>`;
-      return;
-    }
-
-    list.innerHTML = json.data.slice(0, 8).map(act => `
-      <div class="rd-activity-item">
-        <div>
-          <div class="rd-activity-title">
-            <span class="rd-badge ${act.status === 'SUCCESS' ? 'rd-badge-success' : 'rd-badge-warn'}">${act.type}</span>
-            <span>${act.title}</span>
-          </div>
-          <div style="font-size: 12px; color: var(--rd-text-muted); margin-top: 2px;">${act.message}</div>
-        </div>
-        <div class="rd-activity-time">${new Date(act.timestamp).toLocaleTimeString()}</div>
+  const fullGrid = document.getElementById('projectsFullGrid');
+  if (!fullGrid) return;
+  if (filtered.length === 0) {
+    fullGrid.innerHTML = `
+      <div class="md:col-span-2 glass-card rounded-2xl p-8 text-center space-y-3">
+        <div class="text-lg font-bold font-manrope text-white">No Websites Match This Filter</div>
+        <p class="text-xs font-mono text-zinc-400">Pair your Android phone and deploy a Git repo, folder, or .zip archive with .env variables.</p>
+        <button type="button" onclick="openNewProjectModal()" class="px-5 py-2.5 rounded-xl bg-[#ef233c] hover:bg-[#d90429] text-white text-xs font-bold uppercase">+ Deploy Website</button>
       </div>
-    `).join('');
-  } catch (err) {
-    console.error('Failed to fetch activity:', err);
+    `;
+    return;
   }
+
+  fullGrid.innerHTML = filtered.map(buildProjectCardHtml).join('') + createCard;
 }
 
-// 7. Developer Webhooks
-async function fetchWebhooks() {
+async function openProjectTabQuick(projectId, tabName) {
+  activeProjectTab = tabName;
+  await openProjectDetail(projectId);
+  switchProjectTab(tabName);
+}
+
+// ----------------------------------------------------
+// DEDICATED PROJECT DETAIL CONSOLE
+// ----------------------------------------------------
+async function openProjectDetail(projectId, updateHash = true) {
+  activeProjectId = projectId;
+  currentView = 'project';
+  if (updateHash) window.location.hash = `project/${encodeURIComponent(projectId)}`;
+  switchView('project', false);
+  await refreshActiveProjectDetail(true);
+  switchProjectTab(activeProjectTab || 'overview');
+}
+
+async function refreshActiveProjectDetail(loadSecondary = true) {
+  if (!activeProjectId) return;
   try {
-    const res = await fetch('/api/tools/webhooks');
+    const res = await fetch(`/api/projects/${activeProjectId}`, { headers: getAuthHeaders() });
+    if (!res.ok) { switchView('projects'); return; }
     const json = await res.json();
-    if (!json.success) return;
+    const p = json.data;
+    activeProjectDetail = p;
 
-    const tbody = document.getElementById('webhooksTableBody');
-    if (!tbody) return;
+    document.getElementById('breadcrumbSection').innerText = 'Projects';
+    document.getElementById('breadcrumbPage').innerText = p.name;
+    document.getElementById('detailProjName').innerText = p.name;
 
-    tbody.innerHTML = json.data.map(w => `
-      <tr class="rd-tr">
-        <td class="rd-td" style="font-weight: 500;">${w.projectName}</td>
-        <td class="rd-td" style="font-family: var(--rd-font-mono); font-size: 12px; color: var(--rd-brand-purple);">${w.webhookUrl}</td>
-        <td class="rd-td"><span class="rd-badge rd-badge-neutral">${w.contentType}</span></td>
-        <td class="rd-td"><span class="rd-badge rd-badge-neutral">push</span></td>
-        <td class="rd-td" style="text-align: right;">
-          <button class="rd-mini-btn" onclick="copyText('${w.webhookUrl}')">Copy URL</button>
-          <button class="rd-mini-btn" onclick="testWebhookPing('${w.projectId}')">Test Ping</button>
+    const statusBadge = document.getElementById('detailProjStatusBadge');
+    if (p.nodeId !== 'local' && !p.nodeOnline) { statusBadge.className = 'rd-badge rd-badge-error'; statusBadge.innerText = 'PHONE OFFLINE (DOWN)'; }
+    else if (p.isRunning) { statusBadge.className = 'rd-badge rd-badge-success'; statusBadge.innerText = 'LIVE'; }
+    else { statusBadge.className = 'rd-badge rd-badge-neutral'; statusBadge.innerText = p.status || 'STOPPED'; }
+
+    const nodeBadge = document.getElementById('detailProjNodeBadge');
+    nodeBadge.className = `rd-badge ${p.nodeId === 'local' ? 'rd-badge-neutral' : (p.nodeOnline ? 'rd-badge-success' : 'rd-badge-error')}`;
+    nodeBadge.innerText = p.nodeId === 'local' ? 'Local Host' : `Phone: ${p.nodeName}`;
+
+    document.getElementById('detailProjMeta').innerText = `ID: ${p.id} · Port :${p.port} · ${p.category}`;
+    document.getElementById('detailProjTopActions').innerHTML = `
+      <button onclick="toggleProjectPower('${p.id}', ${!p.isRunning})" class="px-3.5 py-2 rounded-lg text-xs font-bold uppercase ${p.isRunning ? 'bg-white/10 text-[#ff4d6d]' : 'bg-emerald-600 text-white'}">${p.isRunning ? 'Stop' : 'Start'}</button>
+      <button onclick="redeployProject('${p.id}')" class="px-3.5 py-2 rounded-lg bg-[#ef233c] text-white text-xs font-bold uppercase">Redeploy</button>
+    `;
+
+    // Overview Tab
+    const shareUrl = p.shareUrl || `/site/${p.id}/`;
+    const urlEl = document.getElementById('detailPrimaryUrl');
+    urlEl.href = shareUrl;
+    urlEl.innerText = shareUrl;
+    document.getElementById('detailOpenBtn').href = shareUrl;
+    document.getElementById('detailShareState').innerText = p.isRunning ? '🟢 Responding 200 OK' : '🔴 Returning 503 Offline';
+    document.getElementById('detailSubdomainUrl').innerText = p.subdomainUrl || 'N/A';
+    document.getElementById('detailHostInfo').innerText = p.nodeId === 'local' ? 'Stored locally in ./projects' : `Stored on phone "${p.nodeName}"`;
+    document.getElementById('detailBuildCmd').innerText = p.buildCmd || '(none)';
+    document.getElementById('detailStartCmd').innerText = p.startCmd || '(none)';
+    document.getElementById('detailRootDir').innerText = p.rootDir || './';
+    document.getElementById('detailPidUptime').innerText = p.isRunning ? `PID ${p.pid} · ${p.uptimeSeconds}s` : 'Stopped';
+    document.getElementById('detailLastDeploy').innerText = p.lastDeployedAt ? new Date(p.lastDeployedAt).toLocaleString() : '--';
+
+    // Metrics Tab
+    const m = p.metrics || {};
+    document.getElementById('metTotalReqs').innerText = m.totalRequests || 0;
+    document.getElementById('met2xx').innerText = m.status2xx || 0;
+    document.getElementById('metErrors').innerText = (m.status4xx || 0) + (m.status5xx || 0);
+    document.getElementById('metLatency').innerText = `${m.avgLatencyMs || 0} ms`;
+
+    // Deployments table
+    const depBody = document.getElementById('detailDeploymentsBody');
+    depBody.innerHTML = (p.deployments || []).map((d) => `
+      <tr>
+        <td class="p-2.5 font-bold">${escapeHtml(d.version)}</td>
+        <td class="p-2.5">${escapeHtml(d.trigger || 'Deploy')}</td>
+        <td class="p-2.5">${escapeHtml(d.commit?.hash || '')} ${escapeHtml(d.commit?.message || '')}</td>
+        <td class="p-2.5"><span class="rd-badge ${d.status === 'SUCCESS' ? 'rd-badge-success' : 'rd-badge-error'}">${d.status}</span></td>
+        <td class="p-2.5">${escapeHtml(d.duration || '--')}</td>
+        <td class="p-2.5 text-zinc-400">${new Date(d.deployedAt).toLocaleString()}</td>
+        <td class="p-2.5 text-right">
+          <button type="button" onclick="viewDeploymentLogs('${d.id}')" class="rd-mini-btn">Logs</button>
+          <button type="button" onclick="rollbackProject('${p.id}', '${d.id}')" class="rd-mini-btn">Rollback</button>
         </td>
       </tr>
-    `).join('');
-  } catch (err) {
-    console.error('Failed to fetch webhooks:', err);
-  }
-}
+    `).join('') || '<tr><td colspan="7" class="p-4 text-center text-zinc-500">No deployments yet.</td></tr>';
 
-// 8. Hardware Diagnostics
-async function fetchHardwareDiagnostics() {
-  try {
-    const res = await fetch('/api/telemetry/hardware');
-    const json = await res.json();
-    if (!json.success) return;
-
-    const d = json.data;
-    const arch = document.getElementById('infraArch');
-    const cpu = document.getElementById('infraCpu');
-    const osEl = document.getElementById('infraOs');
-    const nodeEl = document.getElementById('infraNode');
-
-    if (arch) arch.innerText = `${d.arch} (Endian: ${d.endianness})`;
-    if (cpu) cpu.innerText = `${d.cpuCores} Cores · ${d.cpuModel}`;
-    if (osEl) osEl.innerText = `${d.platform} (Kernel: ${d.kernelRelease})`;
-    if (nodeEl) nodeEl.innerText = `${d.nodeVersion} (V8: ${d.v8Version})`;
-
-    // WakeLock
-    const wlRes = await fetch('/api/infrastructure/wakelock');
-    const wlJson = await wlRes.json();
-    if (wlJson.success) {
-      const toggle = document.getElementById('infraWakeLockToggle');
-      const text = document.getElementById('infraWakeLockText');
-      if (toggle) toggle.checked = wlJson.data.wakeLock;
-      if (text) text.innerText = wlJson.data.wakeLock ? 'Active (Preventing CPU Sleep)' : 'Disabled';
+    if (loadSecondary) {
+      document.getElementById('cfgGitUrl').value = p.gitUrl || '';
+      document.getElementById('cfgBranch').value = p.branch || 'main';
+      document.getElementById('cfgRootDir').value = p.rootDir || '';
+      document.getElementById('cfgHealthPath').value = p.healthCheckPath || '/';
+      document.getElementById('cfgBuildCmd').value = p.buildCmd || '';
+      document.getElementById('cfgStartCmd').value = p.startCmd || '';
+      document.getElementById('cfgSharePin').value = p.sharePin || '';
+      document.getElementById('cfgProjectName').value = p.name || '';
+      document.getElementById('cfgAutoResume').checked = p.autoResume !== false;
+      document.getElementById('cfgAutoRestart').checked = Boolean(p.autoRestart);
+      await loadDetailEnv();
+      await loadDetailDomains();
     }
-  } catch (err) {
-    console.error('Failed to fetch hardware diagnostics:', err);
+  } catch {}
+}
+
+function switchProjectTab(tabName) {
+  activeProjectTab = tabName;
+  document.querySelectorAll('#projDetailTabs .rd-tab-pill').forEach((el) => {
+    el.classList.toggle('active', el.getAttribute('data-ptab') === tabName);
+  });
+  document.querySelectorAll('.proj-tab-panel').forEach((el) => el.classList.remove('active'));
+  document.getElementById(`projTab-${tabName}`)?.classList.add('active');
+
+  if (tabName === 'logs') loadDetailLogs();
+  else if (tabName === 'files') loadProjectFiles('');
+  else if (tabName === 'env') loadDetailEnv();
+  else if (tabName === 'domains') loadDetailDomains();
+}
+
+function viewDeploymentLogs(depId) {
+  const dep = (activeProjectDetail?.deployments || []).find((d) => d.id === depId);
+  if (!dep) return;
+  switchProjectTab('logs');
+  detailLogsCache = dep.logs || ['No saved build logs for this deployment.'];
+  renderDetailLogs();
+}
+
+async function setDetailLogType(t) {
+  detailLogType = t;
+  ['All', 'Build', 'Runtime'].forEach((k) => {
+    document.getElementById(`logType${k}`)?.classList.toggle('active', k.toLowerCase() === t);
+  });
+  await loadDetailLogs();
+}
+
+async function loadDetailLogs() {
+  if (!activeProjectId) return;
+  const res = await fetch(`/api/projects/${activeProjectId}/logs?type=${detailLogType}`, { headers: getAuthHeaders() });
+  const json = await res.json();
+  if (json.success) {
+    detailLogsCache = json.data || [];
+    renderDetailLogs();
   }
 }
 
-// 9. Settings
+function renderDetailLogs() {
+  const screen = document.getElementById('detailLogsScreen');
+  if (!screen) return;
+  const filter = (document.getElementById('detailLogFilter')?.value || '').toLowerCase();
+  const lines = filter ? detailLogsCache.filter((l) => l.toLowerCase().includes(filter)) : detailLogsCache;
+  screen.innerText = lines.length ? lines.join('\n') : 'No log lines recorded yet.';
+  screen.scrollTop = screen.scrollHeight;
+}
+
+async function clearCurrentProjectLogs() {
+  if (!activeProjectId) return;
+  await fetch(`/api/projects/${activeProjectId}/logs`, { method: 'DELETE', headers: getAuthHeaders() });
+  detailLogsCache = [];
+  renderDetailLogs();
+}
+
+// Project Detail Env Editor
+async function loadDetailEnv() {
+  if (!activeProjectId) return;
+  const res = await fetch(`/api/projects/${activeProjectId}/env`, { headers: getAuthHeaders() });
+  const json = await res.json();
+  if (!json.success) return;
+  const env = json.data.env || {};
+  populateDetailEnvRows(env);
+  document.getElementById('detailEnvRawTextarea').value = json.data.envText || serializeEnvObjClient(env);
+
+  const grpSel = document.getElementById('detailEnvGroupSelect');
+  if (grpSel) {
+    grpSel.innerHTML = '<option value="">Import Env Group...</option>' + allEnvGroups.map((g) => `<option value="${g.id}">${escapeHtml(g.name)} (${Object.keys(g.env || {}).length})</option>`).join('');
+  }
+}
+
+function populateDetailEnvRows(env) {
+  const wrap = document.getElementById('detailEnvRows');
+  wrap.innerHTML = '';
+  const keys = Object.keys(env || {});
+  if (keys.length === 0) addDetailEnvRow('', '');
+  else keys.forEach((k) => addDetailEnvRow(k, env[k]));
+}
+
+function addDetailEnvRow(key = '', val = '') {
+  const wrap = document.getElementById('detailEnvRows');
+  const row = document.createElement('div');
+  row.className = 'rd-env-row';
+  row.innerHTML = `
+    <input type="text" placeholder="KEY" value="${escapeHtml(key)}" class="rd-input detail-env-key">
+    <div class="relative">
+      <input type="password" placeholder="VALUE" value="${escapeHtml(val)}" class="rd-input pr-8 detail-env-val">
+      <button type="button" onclick="const i=this.previousElementSibling;i.type=i.type==='password'?'text':'password'" class="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white text-xs"><iconify-icon icon="lucide:eye" class="w-3.5 h-3.5"></iconify-icon></button>
+    </div>
+    <button type="button" onclick="this.parentElement.remove()" class="rd-mini-btn text-center text-[#ff6b81]">✕</button>
+  `;
+  wrap.appendChild(row);
+}
+
+function collectDetailEnvFromRows() {
+  const env = {};
+  document.querySelectorAll('#detailEnvRows > div').forEach((r) => {
+    const k = r.querySelector('.detail-env-key')?.value.trim();
+    const v = r.querySelector('.detail-env-val')?.value ?? '';
+    if (k) env[k] = v;
+  });
+  return env;
+}
+
+function switchDetailEnvMode(mode) {
+  if (mode === detailEnvMode) return;
+  if (mode === 'raw') {
+    document.getElementById('detailEnvRawTextarea').value = serializeEnvObjClient(collectDetailEnvFromRows());
+    document.getElementById('detailEnvRows').style.display = 'none';
+    document.getElementById('detailEnvRawWrap').style.display = 'block';
+    document.getElementById('detailBtnAddEnv').style.display = 'none';
+  } else {
+    populateDetailEnvRows(parseEnvTextClient(document.getElementById('detailEnvRawTextarea').value));
+    document.getElementById('detailEnvRows').style.display = 'block';
+    document.getElementById('detailEnvRawWrap').style.display = 'none';
+    document.getElementById('detailBtnAddEnv').style.display = 'inline-block';
+  }
+  detailEnvMode = mode;
+  document.getElementById('detailEnvModeRows').classList.toggle('active', mode === 'rows');
+  document.getElementById('detailEnvModeRaw').classList.toggle('active', mode === 'raw');
+}
+
+function applySelectedEnvGroup() {
+  const gid = document.getElementById('detailEnvGroupSelect')?.value;
+  const grp = allEnvGroups.find((g) => g.id === gid);
+  if (!grp) return;
+  const current = detailEnvMode === 'raw' ? parseEnvTextClient(document.getElementById('detailEnvRawTextarea').value) : collectDetailEnvFromRows();
+  const merged = { ...current, ...(grp.env || {}) };
+  populateDetailEnvRows(merged);
+  document.getElementById('detailEnvRawTextarea').value = serializeEnvObjClient(merged);
+  showToast(`Imported variables from "${grp.name}". Click Save to apply.`);
+}
+
+async function importEnvIntoDetail(file) {
+  if (!file) return;
+  const text = await file.text();
+  const parsed = parseEnvTextClient(text);
+  document.getElementById('detailEnvRawTextarea').value = text;
+  populateDetailEnvRows(parsed);
+  showToast(`Loaded ${Object.keys(parsed).length} variable(s) from ${file.name}`);
+}
+
+function downloadDetailEnv() {
+  const text = detailEnvMode === 'raw' ? document.getElementById('detailEnvRawTextarea').value : serializeEnvObjClient(collectDetailEnvFromRows());
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+  a.download = `${activeProjectId || 'project'}.env`;
+  a.click();
+}
+
+async function saveDetailEnv(restart = false) {
+  if (!activeProjectId) return;
+  const body = detailEnvMode === 'raw'
+    ? { envText: document.getElementById('detailEnvRawTextarea').value, restart }
+    : { env: collectDetailEnvFromRows(), restart };
+  const res = await fetch(`/api/projects/${activeProjectId}/env`, {
+    method: 'PUT',
+    headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(body)
+  });
+  const json = await res.json();
+  if (json.success) {
+    showToast(restart ? '.env saved & restarted!' : '.env saved!');
+    await refreshActiveProjectDetail(false);
+  } else showToast(json.error || 'Failed to save .env');
+}
+
+// File Explorer & Editor
+async function loadProjectFiles(dir = '') {
+  if (!activeProjectId) return;
+  detailFilesDir = dir;
+  document.getElementById('detailFilesCurDir').innerText = '/' + dir;
+  const tree = document.getElementById('detailFileTree');
+  tree.innerHTML = '<div class="text-zinc-500 p-2">Loading files from server...</div>';
+
+  try {
+    const res = await fetch(`/api/projects/${activeProjectId}/files?dir=${encodeURIComponent(dir)}`, { headers: getAuthHeaders() });
+    const json = await res.json();
+    if (!json.success) { tree.innerHTML = `<div class="text-red-400 p-2">${escapeHtml(json.error)}</div>`; return; }
+
+    let html = '';
+    if (dir) {
+      const parent = dir.includes('/') ? dir.slice(0, dir.lastIndexOf('/')) : '';
+      html += `<div onclick="loadProjectFiles('${escapeJs(parent)}')" class="p-1.5 rounded hover:bg-white/5 cursor-pointer text-zinc-400">📁 ..</div>`;
+    }
+    html += (json.data || []).map((f) => {
+      if (f.isDirectory) {
+        return `<div onclick="loadProjectFiles('${escapeJs(f.path)}')" class="p-1.5 rounded hover:bg-white/5 cursor-pointer text-blue-400">📁 ${escapeHtml(f.name)}</div>`;
+      }
+      return `<div onclick="openProjectFile('${escapeJs(f.path)}')" class="p-1.5 rounded hover:bg-white/5 cursor-pointer flex justify-between"><span>📄 ${escapeHtml(f.name)}</span><span class="text-zinc-500">${(f.size / 1024).toFixed(1)} KB</span></div>`;
+    }).join('') || '<div class="text-zinc-500 p-2">Directory is empty.</div>';
+    tree.innerHTML = html;
+  } catch (err) {
+    tree.innerHTML = `<div class="text-red-400 p-2">${escapeHtml(err.message)}</div>`;
+  }
+}
+
+async function openProjectFile(relPath) {
+  const res = await fetch(`/api/projects/${activeProjectId}/file?path=${encodeURIComponent(relPath)}`, { headers: getAuthHeaders() });
+  const json = await res.json();
+  if (!json.success) { showToast(json.error || 'Could not read file'); return; }
+  document.getElementById('detailEditingFilePath').innerText = json.data.path;
+  document.getElementById('detailFileEditor').value = json.data.content;
+}
+
+async function saveDetailFile(restart = false) {
+  const relPath = document.getElementById('detailEditingFilePath').innerText;
+  if (!relPath || relPath === 'Select a file') { showToast('Select a file first.'); return; }
+  const content = document.getElementById('detailFileEditor').value;
+  const res = await fetch(`/api/projects/${activeProjectId}/file`, {
+    method: 'PUT',
+    headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ path: relPath, content, restart })
+  });
+  const json = await res.json();
+  if (json.success) {
+    showToast(restart ? `Saved ${relPath} & restarted!` : `Saved ${relPath}!`);
+    loadProjectFiles(detailFilesDir);
+  } else showToast(json.error || 'Save failed');
+}
+
+async function handleInlineUploadFiles(fileList) {
+  const res = await readFilesForUpload(fileList);
+  inlineUploadFiles = res.files;
+  inlineUploadZipBase64 = res.zipBase64;
+  document.getElementById('inlineUploadSummary').innerText = res.label;
+}
+
+async function submitInlineUpload() {
+  if (!activeProjectId || (!inlineUploadZipBase64 && inlineUploadFiles.length === 0)) {
+    showToast('Select files or a .zip archive first.');
+    return;
+  }
+  const res = await fetch(`/api/projects/${activeProjectId}/upload`, {
+    method: 'POST',
+    headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ files: inlineUploadFiles, zipBase64: inlineUploadZipBase64, restart: true })
+  });
+  const json = await res.json();
+  if (json.success) {
+    showToast('Uploaded to phone & restarted!');
+    inlineUploadFiles = [];
+    inlineUploadZipBase64 = null;
+    document.getElementById('inlineUploadSummary').innerText = 'No files queued.';
+    await refreshActiveProjectDetail(false);
+    await loadProjectFiles('');
+  } else showToast(json.error || 'Upload failed');
+}
+
+async function saveProjectBuildConfig() {
+  const res = await fetch(`/api/projects/${activeProjectId}`, {
+    method: 'PATCH',
+    headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({
+      gitUrl: document.getElementById('cfgGitUrl').value.trim(),
+      branch: document.getElementById('cfgBranch').value.trim(),
+      rootDir: document.getElementById('cfgRootDir').value.trim(),
+      healthCheckPath: document.getElementById('cfgHealthPath').value.trim(),
+      buildCmd: document.getElementById('cfgBuildCmd').value.trim(),
+      startCmd: document.getElementById('cfgStartCmd').value.trim()
+    })
+  });
+  const json = await res.json();
+  if (json.success) { showToast('Build & run config saved!'); refreshActiveProjectDetail(false); }
+  else showToast(json.error);
+}
+
+async function saveProjectPin() {
+  const res = await fetch(`/api/projects/${activeProjectId}`, {
+    method: 'PATCH',
+    headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ sharePin: document.getElementById('cfgSharePin').value.trim() })
+  });
+  const json = await res.json();
+  if (json.success) showToast('Share link access PIN updated!');
+  else showToast(json.error);
+}
+
+async function loadDetailDomains() {
+  const res = await fetch('/api/networking/domains');
+  const json = await res.json();
+  const list = (json.data || []).filter((d) => d.projectId === activeProjectId);
+  const el = document.getElementById('detailDomainsList');
+  el.innerHTML = list.map((d) => `
+    <div class="flex justify-between items-center p-2 rounded-xl bg-black/50 border border-white/10">
+      <span>${escapeHtml(d.domain)}</span>
+      <button type="button" onclick="deleteDomain('${d.id}').then(loadDetailDomains)" class="rd-mini-btn text-[#ff6b81]">Remove</button>
+    </div>
+  `).join('') || '<div class="text-zinc-500">No custom domains bound to this project.</div>';
+}
+
+async function addDetailDomain() {
+  const domain = document.getElementById('detailNewDomainInput').value.trim();
+  if (!domain || !activeProjectDetail) return;
+  const res = await fetch('/api/networking/domains', {
+    method: 'POST',
+    headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ domain, projectId: activeProjectId, port: activeProjectDetail.port })
+  });
+  const json = await res.json();
+  if (json.success) {
+    document.getElementById('detailNewDomainInput').value = '';
+    loadDetailDomains();
+    showToast(`Domain ${domain} mapped!`);
+  } else showToast(json.error);
+}
+
+async function saveProjectSettings() {
+  const res = await fetch(`/api/projects/${activeProjectId}`, {
+    method: 'PATCH',
+    headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({
+      name: document.getElementById('cfgProjectName').value.trim(),
+      autoResume: document.getElementById('cfgAutoResume').checked,
+      autoRestart: document.getElementById('cfgAutoRestart').checked
+    })
+  });
+  const json = await res.json();
+  if (json.success) { showToast('Project settings saved!'); refreshActiveProjectDetail(false); }
+  else showToast(json.error);
+}
+
+async function deleteCurrentDetailProject() {
+  if (!activeProjectDetail) return;
+  await deleteProject(activeProjectId, activeProjectDetail.name);
+  switchView('projects');
+}
+
+// ----------------------------------------------------
+// ENV GROUPS
+// ----------------------------------------------------
+async function fetchEnvGroups() {
+  try {
+    const res = await fetch('/api/env-groups', { headers: getAuthHeaders() });
+    if (!res.ok) return;
+    const json = await res.json();
+    allEnvGroups = json.data || [];
+    const list = document.getElementById('envGroupsList');
+    if (!list) return;
+    list.innerHTML = allEnvGroups.map((g) => `
+      <div class="rd-project-card space-y-2 text-xs font-mono">
+        <div class="flex justify-between items-center">
+          <strong class="text-white font-manrope text-sm">${escapeHtml(g.name)}</strong>
+          <button type="button" onclick="deleteEnvGroup('${g.id}')" class="rd-mini-btn text-[#ff6b81]">Delete</button>
+        </div>
+        <div class="text-zinc-400">${Object.keys(g.env || {}).length} variable(s): ${escapeHtml(Object.keys(g.env || {}).join(', '))}</div>
+      </div>
+    `).join('') || '<div class="md:col-span-2 glass-card rounded-2xl p-6 text-center text-xs font-mono text-zinc-500">No shared Env Groups created yet.</div>';
+  } catch {}
+}
+
+async function createEnvGroup() {
+  const name = document.getElementById('newEnvGroupName').value.trim();
+  const envText = document.getElementById('newEnvGroupText').value;
+  if (!name) { showToast('Group name is required.'); return; }
+  const res = await fetch('/api/env-groups', {
+    method: 'POST',
+    headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ name, envText })
+  });
+  const json = await res.json();
+  if (json.success) {
+    document.getElementById('newEnvGroupName').value = '';
+    document.getElementById('newEnvGroupText').value = '';
+    await fetchEnvGroups();
+    showToast('Env Group created!');
+  } else showToast(json.error);
+}
+
+async function deleteEnvGroup(id) {
+  await fetch(`/api/env-groups/${id}`, { method: 'DELETE', headers: getAuthHeaders() });
+  await fetchEnvGroups();
+}
+
+// ----------------------------------------------------
+// GLOBAL DEPLOYMENTS, NETWORKING, ACTIVITY, SETTINGS
+// ----------------------------------------------------
+async function fetchDeployments() {
+  const res = await fetch('/api/deployments');
+  const json = await res.json();
+  const tbody = document.getElementById('deploymentsTableBody');
+  if (!tbody) return;
+  tbody.innerHTML = (json.data || []).map((d) => `
+    <tr>
+      <td class="p-2.5 font-bold">${escapeHtml(d.version)}</td>
+      <td class="p-2.5">${escapeHtml(d.projectName || d.projectId)}</td>
+      <td class="p-2.5">${escapeHtml(d.commit?.hash || '')} ${escapeHtml(d.commit?.message || '')}</td>
+      <td class="p-2.5"><span class="rd-badge ${d.status === 'SUCCESS' ? 'rd-badge-success' : 'rd-badge-error'}">${d.status}</span></td>
+      <td class="p-2.5">${escapeHtml(d.duration || '--')}</td>
+      <td class="p-2.5 text-zinc-400">${new Date(d.deployedAt).toLocaleString()}</td>
+      <td class="p-2.5 text-right"><button type="button" onclick="openProjectDetail('${d.projectId}')" class="rd-mini-btn">Inspect</button></td>
+    </tr>
+  `).join('') || '<tr><td colspan="7" class="p-4 text-center text-zinc-500">No deployments recorded.</td></tr>';
+}
+
+async function fetchNetworking() {
+  const [pJson, dJson, tJson] = await Promise.all([
+    fetch('/api/networking/ports').then((r) => r.json()),
+    fetch('/api/networking/domains').then((r) => r.json()),
+    fetch('/api/tunnel').then((r) => r.json())
+  ]);
+  const portsBody = document.getElementById('portsTableBody');
+  if (portsBody && pJson.success) {
+    portsBody.innerHTML = pJson.data.map((p) => `
+      <tr>
+        <td class="p-2 text-[#ff4d6d]">:${p.port}</td>
+        <td class="p-2">${escapeHtml(p.projectName)}</td>
+        <td class="p-2"><span class="rd-badge ${p.status === 'LISTENING' ? 'rd-badge-success' : 'rd-badge-neutral'}">${p.status}</span></td>
+        <td class="p-2"><a href="${escapeHtml(p.localUrl)}" target="_blank" class="underline text-[#ff6b81]">Open ↗</a></td>
+      </tr>
+    `).join('');
+  }
+  const domBody = document.getElementById('domainsTableBody');
+  if (domBody && dJson.success) {
+    domBody.innerHTML = (dJson.data || []).map((d) => `
+      <tr>
+        <td class="p-2 font-bold">${escapeHtml(d.domain)}</td>
+        <td class="p-2">${escapeHtml(d.projectId || '')}</td>
+        <td class="p-2">:${d.port}</td>
+        <td class="p-2"><span class="rd-badge rd-badge-success">ACTIVE</span></td>
+        <td class="p-2 text-right"><button type="button" onclick="deleteDomain('${d.id}')" class="rd-mini-btn text-[#ff6b81]">Remove</button></td>
+      </tr>
+    `).join('') || '<tr><td colspan="5" class="p-3 text-center text-zinc-500">No custom domains configured.</td></tr>';
+  }
+  if (tJson.success) {
+    const t = tJson.data;
+    const badge = document.getElementById('netTunnelBadge');
+    const btn = document.getElementById('btnStartTunnelNet');
+    if (badge) { badge.className = `rd-badge ${t.active ? 'rd-badge-success' : 'rd-badge-neutral'}`; badge.innerText = t.active ? `Live (${t.url})` : 'INACTIVE'; }
+    if (btn) btn.innerText = t.active ? 'Stop Tunnel' : 'Start Cloudflare Tunnel';
+  }
+}
+
+async function fetchActivity() {
+  const res = await fetch('/api/activity?limit=80');
+  const json = await res.json();
+  if (!json.success) return;
+  const filter = document.getElementById('activityFilterSelect')?.value || 'ALL';
+  const items = filter === 'ALL' ? json.data : json.data.filter((a) => a.type === filter);
+  const html = items.map((a) => `
+    <div class="flex justify-between gap-3 py-2 border-b border-white/5 last:border-none">
+      <div><span class="rd-badge ${a.status === 'SUCCESS' ? 'rd-badge-success' : 'rd-badge-warn'} mr-2">${escapeHtml(a.type)}</span><strong class="text-white">${escapeHtml(a.title)}</strong> <span class="text-zinc-400">— ${escapeHtml(a.message)}</span></div>
+      <span class="text-zinc-500 shrink-0">${new Date(a.timestamp).toLocaleTimeString()}</span>
+    </div>
+  `).join('') || '<div class="text-zinc-500">No matching events.</div>';
+  const dashList = document.getElementById('dashboardActivityList');
+  const fullList = document.getElementById('activityFullList');
+  if (dashList) dashList.innerHTML = html;
+  if (fullList) fullList.innerHTML = html;
+}
+
+async function fetchWebhooks() {
+  const res = await fetch('/api/tools/webhooks');
+  const json = await res.json();
+  const tbody = document.getElementById('webhooksTableBody');
+  if (!tbody || !json.success) return;
+  tbody.innerHTML = json.data.map((w) => `
+    <tr>
+      <td class="p-2 font-bold">${escapeHtml(w.projectName)}</td>
+      <td class="p-2 text-[#ff6b81]">${escapeHtml(w.webhookUrl)}</td>
+      <td class="p-2 text-right"><button type="button" onclick="copyText('${escapeJs(w.webhookUrl)}')" class="rd-mini-btn">Copy</button> <button type="button" onclick="testWebhookPing('${w.projectId}')" class="rd-mini-btn">Ping</button></td>
+    </tr>
+  `).join('');
+}
+
 async function fetchSettings() {
-  try {
-    const res = await fetch('/api/settings');
-    const json = await res.json();
-    if (!json.success) return;
-
-    const s = json.data;
-    const nameInput = document.getElementById('setWorkspaceName');
-    const portInput = document.getElementById('setDashboardPort');
-    const apiKeyInput = document.getElementById('setAdminApiKey');
-    const cfTokenInput = document.getElementById('integCloudflareToken');
-
-    if (nameInput) nameInput.value = s.workspaceName || 'My Workspace';
-    if (portInput) portInput.value = s.dashboardPort || 4000;
-    if (apiKeyInput && s.adminApiKey) apiKeyInput.value = s.adminApiKey;
-    if (cfTokenInput && s.cloudflareToken) cfTokenInput.value = s.cloudflareToken;
-  } catch (err) {
-    console.error('Failed to fetch settings:', err);
-  }
+  const res = await fetch('/api/settings', { headers: getAuthHeaders() });
+  const json = await res.json();
+  if (!json.success) return;
+  const s = json.data;
+  document.getElementById('setWorkspaceName').value = s.workspaceName || 'My Workspace';
+  document.getElementById('setAutoSleepBattery').value = s.autoSleepBattery ?? 20;
+  document.getElementById('setAutoSleepTemp').value = s.autoSleepTemp ?? 43;
+  document.getElementById('setAdminApiKey').value = s.adminApiKey || '';
+  const wl = await fetch('/api/infrastructure/wakelock').then((r) => r.json());
+  if (wl.success) document.getElementById('infraWakeLockToggle').checked = Boolean(wl.data.wakeLock);
 }
 
 // ----------------------------------------------------
-// ACTIONS & CONTROLS
+// ACTIONS
 // ----------------------------------------------------
+function openConnectPhoneModal() {
+  document.getElementById('pairCommandResult').style.display = 'none';
+  openModal('connectPhoneModal');
+}
+
+async function handleCreatePhonePairing(e) {
+  e.preventDefault();
+  const name = document.getElementById('pairPhoneName').value.trim() || 'My Android Phone';
+  const res = await fetch('/api/nodes', {
+    method: 'POST',
+    headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ name })
+  });
+  const json = await res.json();
+  if (!json.success) { showToast(json.error); return; }
+  document.getElementById('pairOneLineCmd').innerText = json.data.connectCommand;
+  document.getElementById('pairManualCmd').innerText = json.data.manualCommand;
+  document.getElementById('pairCommandResult').style.display = 'block';
+  await fetchNodes(currentView === 'nodes');
+  showToast(`Pairing code ${json.data.pairCode} ready!`);
+}
+
+function showNodePairDetails(nodeId) {
+  const n = allNodesData.find((x) => x.id === nodeId);
+  if (!n) return;
+  document.getElementById('pairPhoneName').value = n.name;
+  document.getElementById('pairOneLineCmd').innerText = n.connectCommand;
+  document.getElementById('pairManualCmd').innerText = n.manualCommand;
+  document.getElementById('pairCommandResult').style.display = 'block';
+  openModal('connectPhoneModal');
+}
+
+async function shutdownPhoneNode(nodeId, name) {
+  if (!confirm(`Turn off "${name}" server? Hosted websites will go DOWN immediately.`)) return;
+  const res = await fetch(`/api/nodes/${nodeId}/shutdown`, { method: 'POST', headers: getAuthHeaders() });
+  const json = await res.json();
+  showToast(json.message || 'Phone server turned off.');
+  await fetchNodes(currentView === 'nodes');
+  await fetchProjects(currentView === 'projects' || currentView === 'dashboard');
+}
+
+async function deletePhoneNode(nodeId, name) {
+  if (!confirm(`Remove "${name}"?`)) return;
+  await fetch(`/api/nodes/${nodeId}`, { method: 'DELETE', headers: getAuthHeaders() });
+  await fetchNodes(currentView === 'nodes');
+}
+
+function openPhoneTerminal(nodeId) {
+  switchView('devtools');
+  const sel = document.getElementById('terminalNodeSelect');
+  if (sel) sel.value = nodeId;
+}
+
 async function toggleProjectPower(projectId, shouldStart) {
-  const endpoint = shouldStart ? `/api/projects/${projectId}/start` : `/api/projects/${projectId}/stop`;
-  try {
-    const res = await fetch(endpoint, { method: 'POST' });
-    const json = await res.json();
-    if (!json.success) alert(`Error: ${json.error}`);
-    await fetchProjects();
-    await fetchTelemetry();
-  } catch (err) {
-    alert(`Failed to toggle service: ${err.message}`);
-  }
+  const ep = shouldStart ? `/api/projects/${projectId}/start` : `/api/projects/${projectId}/stop`;
+  const res = await fetch(ep, { method: 'POST', headers: getAuthHeaders() });
+  const json = await res.json();
+  if (!json.success) showToast(json.error);
+  else showToast(shouldStart ? 'Website started & live!' : 'Website stopped.');
+  await fetchProjects(currentView === 'projects' || currentView === 'dashboard');
+  if (currentView === 'project' && activeProjectId === projectId) await refreshActiveProjectDetail(false);
 }
 
 async function redeployProject(projectId) {
-  try {
-    const res = await fetch(`/api/projects/${projectId}/redeploy`, { method: 'POST' });
-    const json = await res.json();
-    if (!json.success) {
-      alert(`Deploy failed: ${json.error}`);
-    } else {
-      openLogsModal(projectId, projectId);
-    }
-    await fetchProjects();
-    await fetchDeployments();
-  } catch (err) {
-    alert(`Deploy failed: ${err.message}`);
-  }
+  const res = await fetch(`/api/projects/${projectId}/redeploy`, { method: 'POST', headers: getAuthHeaders() });
+  const json = await res.json();
+  if (!json.success) showToast(json.error);
+  else showToast('Redeployed!');
+  await fetchProjects(currentView === 'projects' || currentView === 'dashboard');
+  if (currentView === 'project' && activeProjectId === projectId) await refreshActiveProjectDetail(false);
 }
 
 async function rollbackProject(projectId, deploymentId) {
-  if (!confirm('Roll back to this previous deployment release?')) return;
-  try {
-    const res = await fetch(`/api/projects/${projectId}/rollback`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ deploymentId })
-    });
-    const json = await res.json();
-    if (!json.success) {
-      alert(`Rollback failed: ${json.error}`);
-    } else {
-      alert(`Rolled back successfully to ${json.data.version}!`);
-      await fetchProjects();
-      await fetchDeployments();
-    }
-  } catch (err) {
-    alert(`Rollback error: ${err.message}`);
-  }
+  if (!confirm('Roll back files & config to this snapshot?')) return;
+  const res = await fetch(`/api/projects/${projectId}/rollback`, {
+    method: 'POST',
+    headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ deploymentId })
+  });
+  const json = await res.json();
+  if (json.success) {
+    showToast(`Rolled back to ${json.data.version}!`);
+    if (currentView === 'project') await refreshActiveProjectDetail(true);
+  } else showToast(json.error);
 }
 
 async function deleteProject(projectId, name) {
-  if (!confirm(`Are you sure you want to permanently delete "${name}"?`)) return;
-  try {
-    const res = await fetch(`/api/projects/${projectId}`, { method: 'DELETE' });
-    const json = await res.json();
-    if (!json.success) {
-      alert(`Delete failed: ${json.error}`);
-    }
-    await fetchProjects();
-    await fetchTelemetry();
-  } catch (err) {
-    alert(`Delete failed: ${err.message}`);
-  }
+  if (!confirm(`Delete "${name}" permanently?`)) return;
+  await fetch(`/api/projects/${projectId}`, { method: 'DELETE', headers: getAuthHeaders() });
+  showToast(`Deleted "${name}".`);
+  await fetchProjects(currentView === 'projects' || currentView === 'dashboard');
 }
 
 async function handleMasterSleep() {
-  if (!confirm('Put ALL running services into deep sleep to protect battery health?')) return;
-  try {
-    const res = await fetch('/api/actions/sleep-all', { method: 'POST' });
-    const json = await res.json();
-    alert(json.message);
-    await fetchProjects();
-    await fetchTelemetry();
-  } catch (err) {
-    alert(`Sleep all failed: ${err.message}`);
-  }
+  if (!confirm('Put ALL running websites to sleep to preserve phone battery?')) return;
+  const res = await fetch('/api/actions/sleep-all', { method: 'POST', headers: getAuthHeaders() });
+  const json = await res.json();
+  showToast(json.message);
+  await fetchProjects(currentView === 'projects' || currentView === 'dashboard');
 }
 
-// ----------------------------------------------------
-// CLOUDFLARE TUNNEL ACTIONS
-// ----------------------------------------------------
 function selectTunnelMode(mode) {
   tunnelMode = mode;
-  const btnQuick = document.getElementById('btnTunnelQuickMode');
-  const btnToken = document.getElementById('btnTunnelTokenMode');
-  const tokenWrap = document.getElementById('tunnelTokenInputWrap');
-
-  if (mode === 'token') {
-    if (btnToken) btnToken.classList.add('active');
-    if (btnQuick) btnQuick.classList.remove('active');
-    if (tokenWrap) tokenWrap.style.display = 'block';
-  } else {
-    if (btnQuick) btnQuick.classList.add('active');
-    if (btnToken) btnToken.classList.remove('active');
-    if (tokenWrap) tokenWrap.style.display = 'none';
-  }
+  document.getElementById('btnTunnelQuickMode').classList.toggle('active', mode === 'quick');
+  document.getElementById('btnTunnelTokenMode').classList.toggle('active', mode === 'token');
+  document.getElementById('tunnelTokenInputWrap').style.display = mode === 'token' ? 'block' : 'none';
 }
 
 async function toggleTunnelAction() {
-  try {
-    const statusRes = await fetch('/api/tunnel');
-    const statusJson = await statusRes.json();
-    const isActive = statusJson.data.active;
-
-    if (isActive) {
-      await fetch('/api/tunnel/stop', { method: 'POST' });
-    } else {
-      const tokenInput = document.getElementById('tunnelTokenInput');
-      const token = tunnelMode === 'token' && tokenInput ? tokenInput.value.trim() : '';
-      await fetch('/api/tunnel/start', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token })
-      });
-    }
-    await fetchTelemetry();
-    await fetchNetworking();
-  } catch (err) {
-    alert(`Tunnel action error: ${err.message}`);
-  }
-}
-
-function copyDashTunnelUrl() {
-  const urlEl = document.querySelector('#dashTunnelUrl a');
-  if (urlEl) {
-    copyText(urlEl.innerText);
+  const st = await fetch('/api/tunnel').then((r) => r.json());
+  if (st.data.active) {
+    await fetch('/api/tunnel/stop', { method: 'POST', headers: getAuthHeaders() });
+    showToast('Cloudflare tunnel stopped.');
   } else {
-    alert('Tunnel is not currently active.');
+    const token = tunnelMode === 'token' ? (document.getElementById('tunnelTokenInput')?.value.trim() || '') : '';
+    const r = await fetch('/api/tunnel/start', {
+      method: 'POST',
+      headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ token })
+    }).then((x) => x.json());
+    if (!r.success) showToast(r.error || 'Could not start Cloudflare tunnel.');
+    else showToast(`Public Tunnel Active: ${r.data.url}`);
   }
+  fetchTelemetry();
+  fetchNetworking();
+  fetchProjects(currentView === 'projects' || currentView === 'dashboard');
 }
 
-// ----------------------------------------------------
-// INTERACTIVE DEVELOPER TERMINAL
-// ----------------------------------------------------
 async function executeTerminalCommand(cmd) {
   const screen = document.getElementById('devTerminalOutput');
-  const durationEl = document.getElementById('termExecDuration');
-  if (!screen) return;
-
-  screen.innerText += `\n\n$ ${cmd}\nExecuting...`;
+  const nodeId = document.getElementById('terminalNodeSelect')?.value || 'local';
+  screen.innerText += `\n\n$ ${cmd}`;
   screen.scrollTop = screen.scrollHeight;
-
-  try {
-    const res = await fetch('/api/tools/terminal/exec', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ command: cmd })
-    });
-    const json = await res.json();
-    if (!json.success) {
-      screen.innerText += `\nError: ${json.error}`;
-    } else {
-      const output = json.data.stdout || json.data.stderr || '(No output)';
-      screen.innerText += `\n${output}`;
-      if (durationEl) durationEl.innerText = `${json.data.durationMs}ms · Exit ${json.data.code}`;
-    }
-    screen.scrollTop = screen.scrollHeight;
-  } catch (err) {
-    screen.innerText += `\nFailed to connect to process manager: ${err.message}`;
+  const res = await fetch('/api/tools/terminal/exec', {
+    method: 'POST',
+    headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ command: cmd, nodeId })
+  });
+  const json = await res.json();
+  if (!json.success) screen.innerText += `\nError: ${json.error}`;
+  else {
+    screen.innerText += `\n${json.data.stdout || json.data.stderr || '(No output)'}`;
+    document.getElementById('termExecDuration').innerText = `${json.data.durationMs}ms · Exit ${json.data.code}`;
   }
+  screen.scrollTop = screen.scrollHeight;
 }
 
 function runPresetCommand(cmd) {
-  const input = document.getElementById('devTerminalInput');
-  if (input) input.value = cmd;
+  document.getElementById('devTerminalInput').value = cmd;
   executeTerminalCommand(cmd);
 }
 
 async function testWebhookPing(projectId) {
-  try {
-    const res = await fetch(`/api/tools/webhooks/${projectId}/test`, { method: 'POST' });
-    const json = await res.json();
-    alert(json.message);
-    await fetchActivity();
-  } catch (err) {
-    alert(`Ping failed: ${err.message}`);
-  }
+  const json = await fetch(`/api/tools/webhooks/${projectId}/test`, { method: 'POST', headers: getAuthHeaders() }).then((r) => r.json());
+  showToast(json.message);
 }
 
-// ----------------------------------------------------
-// DOMAIN ACTIONS
-// ----------------------------------------------------
 async function handleAddDomainSubmit(e) {
   e.preventDefault();
   const domain = document.getElementById('newDomainName').value.trim();
-  const serviceVal = document.getElementById('newDomainService').value;
-  const [projectId, port] = serviceVal.split(':');
-
-  try {
-    const res = await fetch('/api/networking/domains', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ domain, projectId, port })
-    });
-    const json = await res.json();
-    if (!json.success) {
-      alert(`Error: ${json.error}`);
-    } else {
-      closeModal('addDomainModal');
-      document.getElementById('addDomainForm').reset();
-      await fetchNetworking();
-    }
-  } catch (err) {
-    alert(`Failed to add domain: ${err.message}`);
-  }
+  const [projectId, port] = document.getElementById('newDomainService').value.split(':');
+  const json = await fetch('/api/networking/domains', {
+    method: 'POST',
+    headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ domain, projectId, port })
+  }).then((r) => r.json());
+  if (json.success) { document.getElementById('addDomainForm').reset(); fetchNetworking(); showToast('Domain added!'); }
+  else showToast(json.error);
 }
 
 async function deleteDomain(id) {
-  if (!confirm('Remove this custom domain mapping?')) return;
-  try {
-    await fetch(`/api/networking/domains/${id}`, { method: 'DELETE' });
-    await fetchNetworking();
-  } catch (err) {
-    alert(`Failed to remove domain: ${err.message}`);
-  }
+  await fetch(`/api/networking/domains/${id}`, { method: 'DELETE', headers: getAuthHeaders() });
+  fetchNetworking();
 }
 
-// ----------------------------------------------------
-// WAKELOCK CONTROLS
-// ----------------------------------------------------
 async function toggleWakeLockAction(enable) {
-  try {
-    const res = await fetch('/api/infrastructure/wakelock', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ enable })
-    });
-    const json = await res.json();
-    if (json.success) {
-      const text = document.getElementById('infraWakeLockText');
-      if (text) text.innerText = json.data.wakeLock ? 'Active (Preventing CPU Sleep)' : 'Disabled';
-    }
-  } catch (err) {
-    console.error('Failed to toggle wakelock:', err);
-  }
+  const json = await fetch('/api/infrastructure/wakelock', {
+    method: 'POST',
+    headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ enable })
+  }).then((r) => r.json());
+  if (json.success) showToast(json.data.wakeLock ? 'WakeLock enabled.' : 'WakeLock disabled.');
 }
 
-// ----------------------------------------------------
-// SETTINGS ACTIONS
-// ----------------------------------------------------
-async function handleSaveGeneralSettings(e) {
-  e.preventDefault();
-  const workspaceName = document.getElementById('setWorkspaceName').value.trim();
-  const dashboardPort = parseInt(document.getElementById('setDashboardPort').value, 10);
-
-  try {
-    const res = await fetch('/api/settings', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ workspaceName, dashboardPort })
-    });
-    const json = await res.json();
-    if (json.success) {
-      alert('Workspace preferences saved!');
-      await fetchTelemetry();
-    }
-  } catch (err) {
-    alert(`Save error: ${err.message}`);
-  }
+async function changeAccountPassword() {
+  const currentPassword = document.getElementById('curPasswordInput').value;
+  const newPassword = document.getElementById('newPasswordInput').value;
+  const json = await fetch('/api/auth/change-password', {
+    method: 'POST',
+    headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ currentPassword, newPassword })
+  }).then((r) => r.json());
+  if (json.success) {
+    document.getElementById('curPasswordInput').value = '';
+    document.getElementById('newPasswordInput').value = '';
+    showToast('Password updated!');
+  } else showToast(json.error);
 }
 
-async function handleSaveSecuritySettings() {
-  const adminApiKey = document.getElementById('setAdminApiKey').value.trim();
-  try {
-    const res = await fetch('/api/settings', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ adminApiKey })
-    });
-    const json = await res.json();
-    if (json.success) {
-      alert('Security key updated.');
-    }
-  } catch (err) {
-    alert(`Save error: ${err.message}`);
-  }
-}
-
-async function saveCloudflareToken() {
-  const token = document.getElementById('integCloudflareToken').value.trim();
-  try {
-    await fetch('/api/settings', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ cloudflareToken: token })
-    });
-    alert('Cloudflare token saved to node settings.');
-  } catch (err) {
-    alert(`Save error: ${err.message}`);
-  }
-}
-
-async function handleImportBackup(e) {
-  const file = e.target.files[0];
+async function handleImportBackup(file) {
   if (!file) return;
-
-  const reader = new FileReader();
-  reader.onload = async (evt) => {
-    try {
-      const backup = JSON.parse(evt.target.result);
-      const res = await fetch('/api/backup/import', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ backup })
-      });
-      const json = await res.json();
-      if (json.success) {
-        alert('Database and services restored successfully from backup!');
-        window.location.reload();
-      } else {
-        alert(`Restore failed: ${json.error}`);
-      }
-    } catch (parseErr) {
-      alert('Invalid backup JSON file.');
-    }
-  };
-  reader.readAsText(file);
+  try {
+    const backup = JSON.parse(await file.text());
+    const json = await fetch('/api/backup/import', {
+      method: 'POST',
+      headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ backup })
+    }).then((r) => r.json());
+    if (json.success) { showToast('Backup restored!'); location.reload(); }
+    else showToast(json.error);
+  } catch { showToast('Invalid backup JSON'); }
 }
 
 async function handleFactoryReset() {
-  if (!confirm('DANGER: Reset all PhonixPaaS projects, settings, and deployments to factory default?')) return;
-  try {
-    const res = await fetch('/api/settings/reset', { method: 'POST' });
-    const json = await res.json();
-    if (json.success) {
-      alert('Database reset to factory default.');
-      window.location.reload();
-    }
-  } catch (err) {
-    alert(`Reset failed: ${err.message}`);
-  }
+  if (!confirm('Reset all projects, domains, and settings to factory default?')) return;
+  const json = await fetch('/api/settings/reset', { method: 'POST', headers: getAuthHeaders() }).then((r) => r.json());
+  if (json.success) location.reload();
 }
 
 // ----------------------------------------------------
-// NEW PROJECT SUBMISSION
+// NEW PROJECT MODAL
 // ----------------------------------------------------
+function openNewProjectModal(preselectNodeId = null) {
+  pendingUploadFiles = [];
+  pendingUploadZipBase64 = null;
+  document.getElementById('selectedFilesSummary').innerText = 'No files selected yet.';
+  setDeploySourceMode('git');
+  openModal('newProjectModal');
+  if (preselectNodeId) document.getElementById('projectNodeId').value = preselectNodeId;
+}
+
+function setDeploySourceMode(mode) {
+  deploySourceMode = mode;
+  ['git', 'upload', 'template'].forEach((m) => {
+    document.getElementById(`srcTab${m.charAt(0).toUpperCase() + m.slice(1)}`)?.classList.toggle('active', m === mode);
+  });
+  document.getElementById('deploySourceGitWrap').style.display = mode === 'git' ? 'grid' : 'none';
+  document.getElementById('deploySourceUploadWrap').style.display = mode === 'upload' ? 'block' : 'none';
+}
+
+function applyFrameworkPreset(preset) {
+  const b = document.getElementById('buildCmd');
+  const s = document.getElementById('startCmd');
+  const c = document.getElementById('projectCategory');
+  if (preset === 'static') { b.value = ''; s.value = '__static__:.'; c.value = 'static-site'; }
+  else if (preset === 'node') { b.value = 'npm install'; s.value = 'node server.js'; c.value = 'web-service'; }
+  else if (preset === 'vite') { b.value = 'npm install && npm run build'; s.value = '__static__:dist'; c.value = 'static-site'; }
+  else if (preset === 'python') { b.value = 'pip install -r requirements.txt'; s.value = 'python app.py'; c.value = 'api'; }
+}
+
+function arrayBufferToBase64(buffer) {
+  const bytes = new Uint8Array(buffer);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(binary);
+}
+
+async function readFilesForUpload(fileList) {
+  const files = Array.from(fileList || []).filter((f) => {
+    const rel = f.webkitRelativePath || f.name;
+    return !rel.includes('node_modules/') && !rel.includes('.git/');
+  });
+  if (files.length === 1 && files[0].name.toLowerCase().endsWith('.zip')) {
+    const buf = await files[0].arrayBuffer();
+    return { zipBase64: arrayBufferToBase64(buf), files: [], label: `ZIP: ${files[0].name} (${(buf.byteLength / 1024).toFixed(1)} KB)` };
+  }
+  const out = [];
+  let total = 0;
+  for (const f of files) {
+    const buf = await f.arrayBuffer();
+    total += buf.byteLength;
+    out.push({ path: f.webkitRelativePath || f.name, contentBase64: arrayBufferToBase64(buf) });
+  }
+  return { zipBase64: null, files: out, label: `${out.length} file(s) ready (${(total / 1024).toFixed(1)} KB)` };
+}
+
+async function handleProjectFilesSelected(fileList) {
+  const res = await readFilesForUpload(fileList);
+  pendingUploadFiles = res.files;
+  pendingUploadZipBase64 = res.zipBase64;
+  document.getElementById('selectedFilesSummary').innerText = res.label;
+}
+
+async function loadEnvFileIntoInput(file, targetId) {
+  if (!file) return;
+  document.getElementById(targetId).value = await file.text();
+  showToast(`Loaded ${file.name}`);
+}
+
 async function handleNewProjectSubmit(e) {
   e.preventDefault();
   const btn = document.getElementById('btnSubmitProject');
-  const originalText = btn.innerText;
-
   btn.disabled = true;
-  btn.innerText = 'Creating Service...';
+  btn.innerText = 'Deploying...';
 
-  const name = document.getElementById('projectName').value.trim();
-  const category = document.getElementById('projectCategory').value;
-  const gitUrl = document.getElementById('gitUrl').value.trim();
-  const branch = document.getElementById('gitBranch').value.trim();
-  const port = document.getElementById('projectPort').value.trim();
-  const buildCmd = document.getElementById('buildCmd').value.trim();
-  const startCmd = document.getElementById('startCmd').value.trim();
+  const payload = {
+    name: document.getElementById('projectName').value.trim(),
+    nodeId: document.getElementById('projectNodeId').value || 'local',
+    category: document.getElementById('projectCategory').value,
+    gitUrl: deploySourceMode === 'git' ? document.getElementById('gitUrl').value.trim() : '',
+    branch: document.getElementById('gitBranch').value.trim() || 'main',
+    rootDir: document.getElementById('projectRootDir').value.trim(),
+    port: document.getElementById('projectPort').value.trim(),
+    buildCmd: document.getElementById('buildCmd').value.trim(),
+    startCmd: document.getElementById('startCmd').value.trim(),
+    envText: document.getElementById('projectEnvText').value,
+    files: deploySourceMode === 'upload' ? pendingUploadFiles : null,
+    zipBase64: deploySourceMode === 'upload' ? pendingUploadZipBase64 : null,
+    autoStart: document.getElementById('projectAutoStart').checked
+  };
 
   try {
-    const token = localStorage.getItem('phonix_token');
     const res = await fetch('/api/projects', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { 'Authorization': `Bearer ${token}` } : {})
-      },
-      body: JSON.stringify({ name, category, gitUrl, branch, port, buildCmd, startCmd })
-    });
-
-    const json = await res.json();
-    if (!json.success) {
-      if (res.status === 401) {
-        window.location.href = '/login?redirect=/dashboard';
-        return;
-      }
-      alert(`Failed to create service: ${json.error}`);
-    } else {
-      closeModal('newProjectModal');
-      document.getElementById('newProjectForm').reset();
-      await fetchProjects();
-      await fetchActivity();
-      switchView('projects');
-    }
-  } catch (err) {
-    alert(`Submission error: ${err.message}`);
-  } finally {
-    btn.disabled = false;
-    btn.innerText = originalText;
-  }
-}
-
-// ----------------------------------------------------
-// LOGS MODAL
-// ----------------------------------------------------
-function openLogsModal(projectId, projectName) {
-  activeProjectIdForLogs = projectId;
-  document.getElementById('logsModalTitle').innerText = `${projectName} — Logs`;
-  document.getElementById('terminalOutput').innerText = 'Streaming logs from process...';
-  openModal('logsModal');
-
-  refreshCurrentLogs();
-
-  if (logsInterval) clearInterval(logsInterval);
-  logsInterval = setInterval(refreshCurrentLogs, 2000);
-}
-
-async function refreshCurrentLogs() {
-  if (!activeProjectIdForLogs) return;
-  try {
-    const res = await fetch(`/api/projects/${activeProjectIdForLogs}/logs`);
-    const json = await res.json();
-    if (json.success) {
-      const output = document.getElementById('terminalOutput');
-      output.innerText = json.data.length > 0 ? json.data.join('\n') : 'No output recorded yet. Toggle service on to view output.';
-      output.scrollTop = output.scrollHeight;
-    }
-  } catch (err) {
-    console.error('Error fetching logs:', err);
-  }
-}
-
-function copyModalLogs() {
-  const output = document.getElementById('terminalOutput');
-  if (output) copyText(output.innerText);
-}
-
-// ----------------------------------------------------
-// ENVIRONMENT VARIABLES MODAL
-// ----------------------------------------------------
-async function openEnvModal(projectId, projectName) {
-  activeProjectIdForEnv = projectId;
-  document.getElementById('envModalTitle').innerText = `${projectName} — Environment`;
-  const container = document.getElementById('envRowsContainer');
-  container.innerHTML = '<p style="color:var(--rd-text-sub); font-size:12px;">Loading variables...</p>';
-
-  openModal('envModal');
-
-  try {
-    const res = await fetch('/api/projects');
-    const json = await res.json();
-    const project = json.data.find(p => p.id === projectId);
-    container.innerHTML = '';
-
-    const env = project.env || {};
-    const keys = Object.keys(env);
-
-    if (keys.length === 0) {
-      addEnvRow('', '');
-    } else {
-      keys.forEach(k => addEnvRow(k, env[k]));
-    }
-  } catch (err) {
-    container.innerHTML = 'Failed to load variables.';
-  }
-}
-
-function addEnvRow(key = '', val = '') {
-  const container = document.getElementById('envRowsContainer');
-  const div = document.createElement('div');
-  div.style.display = 'grid';
-  div.style.gridTemplateColumns = '1fr 1fr 32px';
-  div.style.gap = '8px';
-  div.style.marginBottom = '8px';
-  div.innerHTML = `
-    <input type="text" placeholder="KEY" value="${key}" class="env-key">
-    <input type="text" placeholder="VALUE" value="${val}" class="env-val">
-    <button type="button" class="rd-mini-btn" style="color:#d90429;" onclick="this.parentElement.remove()">✕</button>
-  `;
-  container.appendChild(div);
-}
-
-async function saveCurrentEnv() {
-  if (!activeProjectIdForEnv) return;
-  const rows = document.querySelectorAll('#envRowsContainer > div');
-  const env = {};
-
-  rows.forEach(r => {
-    const k = r.querySelector('.env-key').value.trim();
-    const v = r.querySelector('.env-val').value.trim();
-    if (k) env[k] = v;
-  });
-
-  try {
-    const res = await fetch(`/api/projects/${activeProjectIdForEnv}/env`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ env })
-    });
-    const json = await res.json();
-    if (json.success) {
-      closeModal('envModal');
-      alert('Environment variables saved!');
-    } else {
-      alert(`Failed to save env: ${json.error}`);
-    }
-  } catch (err) {
-    alert(`Save error: ${err.message}`);
-  }
-}
-
-// ----------------------------------------------------
-// UTILITIES
-// ----------------------------------------------------
-function openModal(id) {
-  const el = document.getElementById(id);
-  if (el) el.classList.add('open');
-}
-
-function closeModal(id) {
-  const el = document.getElementById(id);
-  if (el) el.classList.remove('open');
-  if (id === 'logsModal' && logsInterval) {
-    clearInterval(logsInterval);
-    logsInterval = null;
-    activeProjectIdForLogs = null;
-  }
-  if (id === 'envModal') {
-    activeProjectIdForEnv = null;
-  }
-}
-
-function copyText(str) {
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(str);
-    alert('Copied to clipboard!');
-  } else {
-    prompt('Copy to clipboard:', str);
-  }
-}
-
-// ----------------------------------------------------
-// CONTINUOUS DEPLOYMENT EXECUTION OVERLAY
-// ----------------------------------------------------
-let activeDeployPayload = null;
-let activeDeployProject = null;
-
-async function checkPendingDeploymentFlow() {
-  const urlParams = new URLSearchParams(window.location.search);
-  const isDeployAction = urlParams.get('action') === 'deploy';
-
-  let pendingData = null;
-  const rawPending = localStorage.getItem('phonix_pending_deploy');
-  if (rawPending) {
-    try {
-      pendingData = JSON.parse(rawPending);
-    } catch(e) {}
-  }
-
-  if (isDeployAction && pendingData) {
-    activeDeployPayload = pendingData;
-    startLiveDeployment(activeDeployPayload);
-  }
-}
-
-function startLiveDeployment(payload) {
-  const overlay = document.getElementById('liveDeployOverlay');
-  if (!overlay) return;
-  overlay.style.display = 'flex';
-  overlay.classList.add('open');
-
-  document.getElementById('overlayDeployTitle').innerText = `Deploying ${payload.name}...`;
-  document.getElementById('overlayDeploySubtitle').innerText = `Target: Port ${payload.port || 'Auto'} • Category: ${payload.category || 'web-service'}`;
-  document.getElementById('overlayDeployBadge').className = 'rd-badge rd-badge-warn';
-  document.getElementById('overlayDeployBadge').innerText = 'BUILDING DEPLOYMENT';
-  document.getElementById('overlayDeployCommit').innerText = `dep_${Math.random().toString(36).substring(2, 8)}`;
-  document.getElementById('overlayDeploySpinner').style.display = 'inline-block';
-  document.getElementById('overlayDeployStatusText').innerText = 'Starting continuous deployment pipeline...';
-  
-  document.getElementById('btnOverlayCancel').style.display = 'none';
-  document.getElementById('btnOverlayRetry').style.display = 'none';
-  document.getElementById('btnOverlaySuccess').style.display = 'none';
-
-  executeLiveDeployPipeline(payload);
-}
-
-function setStepState(stepId, state) {
-  const icon = document.getElementById(`step-icon-${stepId}`);
-  if (!icon) return;
-  if (state === 'active') icon.innerText = '⚙️';
-  else if (state === 'done') icon.innerText = '✅';
-  else if (state === 'error') icon.innerText = '❌';
-  else icon.innerText = '⏳';
-}
-
-function appendOverlayLog(msg) {
-  const term = document.getElementById('overlayTerminalLogs');
-  if (!term) return;
-  const time = new Date().toLocaleTimeString();
-  term.innerText += `[${time}] ${msg}\n`;
-  term.scrollTop = term.scrollHeight;
-}
-
-async function executeLiveDeployPipeline(payload) {
-  const term = document.getElementById('overlayTerminalLogs');
-  if (term) term.innerText = '';
-  appendOverlayLog(`PhonixPaaS Continuous Deployment Engine v2.4 (ARM64)`);
-  appendOverlayLog(`Target Node: POSIX Localhost • Operator: ${currentSessionUser?.email || 'admin@phonixpaas.io'}`);
-  appendOverlayLog(`Deploying Service: ${payload.name} (${payload.category || 'web-service'})`);
-
-  try {
-    // Step 1: Auth
-    setStepState('auth', 'done');
-    appendOverlayLog(`[1/5] Session security token validated.`);
-    await new Promise(r => setTimeout(r, 400));
-
-    // Step 2: Scaffold / Clone
-    setStepState('scaffold', 'active');
-    appendOverlayLog(`[2/5] Allocating project directory & generating service configuration...`);
-    
-    const token = localStorage.getItem('phonix_token');
-    const headers = { 'Content-Type': 'application/json' };
-    if (token) headers['Authorization'] = `Bearer ${token}`;
-
-    const createRes = await fetch('/api/projects', {
-      method: 'POST',
-      headers,
+      headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(payload)
     });
-    const createJson = await createRes.json();
-    if (!createJson.success) {
-      throw new Error(createJson.error || 'Failed to create service in database.');
-    }
-    const project = createJson.data;
-    activeDeployProject = project;
-    appendOverlayLog(`[2/5] Service allocated successfully. ID: ${project.id}`);
-    setStepState('scaffold', 'done');
-    await new Promise(r => setTimeout(r, 400));
+    const json = await res.json();
+    if (!json.success) { showToast(json.error || 'Deploy failed'); return; }
 
-    // Step 3: Port binding
-    setStepState('port', 'active');
-    appendOverlayLog(`[3/5] Dedicated port reserved on loopback: :${project.port}. Writing .env...`);
-    await new Promise(r => setTimeout(r, 400));
-    setStepState('port', 'done');
-
-    // Step 4: Process boot
-    setStepState('boot', 'active');
-    appendOverlayLog(`[4/5] Spawning daemon process: "${project.startCmd}" on ARM64 node...`);
-    const startRes = await fetch(`/api/projects/${project.id}/start`, { 
-      method: 'POST',
-      headers
-    });
-    const startJson = await startRes.json();
-    if (!startJson.success) {
-      throw new Error(startJson.error || 'Failed to spawn service process.');
-    }
-    appendOverlayLog(`[4/5] Process active (PID: ${startJson.data?.pid || 'Online'}). Memory limit enforced.`);
-    setStepState('boot', 'done');
-    await new Promise(r => setTimeout(r, 500));
-
-    // Step 5: Health check
-    setStepState('health', 'active');
-    appendOverlayLog(`[5/5] Performing TCP socket & health check on port ${project.port}...`);
-    await new Promise(r => setTimeout(r, 500));
-    appendOverlayLog(`[5/5] TCP socket listening on 127.0.0.1:${project.port} [HTTP 200 OK]`);
-    setStepState('health', 'done');
-
-    // Pipeline Success
-    const publicLink = project.publicUrl || `http://${hostname}:${project.port}`;
-    appendOverlayLog(`\n============================================================`);
-    appendOverlayLog(`🎉 DEPLOYMENT COMPLETE: ${project.name} is LIVE!`);
-    if (project.publicUrl) {
-      appendOverlayLog(`🌐 Public Shareable Link (Anyone Can Open): ${project.publicUrl}`);
-    } else {
-      appendOverlayLog(`🌐 Local Ingress: http://${hostname}:${project.port}`);
-    }
-    appendOverlayLog(`============================================================`);
-
-    document.getElementById('overlayDeployBadge').className = 'rd-badge rd-badge-success';
-    document.getElementById('overlayDeployBadge').innerText = 'LIVE & HEALTHY';
-    document.getElementById('overlayDeploySpinner').style.display = 'none';
-    document.getElementById('overlayDeployStatusText').innerHTML = `Service "${project.name}" is live! <br><span style="font-size:12px; font-family:monospace; color:var(--rd-brand-plasma-trail);">Public Link: <a href="${publicLink}" target="_blank" style="color:inherit; text-decoration:underline;">${publicLink}</a></span>`;
-    document.getElementById('btnOverlaySuccess').style.display = 'inline-block';
-    
-    // Clear pending deploy from storage
-    localStorage.removeItem('phonix_pending_deploy');
-    sessionStorage.removeItem('phonix_deploy_intent');
-
-    // Refresh core dashboard data
-    await fetchProjects();
-    await fetchActivity();
-    await fetchNetworking();
-
-    // Auto transition to project view after 1.8 seconds
-    setTimeout(() => {
-      finishLiveDeployAndShowService();
-    }, 1800);
-
+    closeModal('newProjectModal');
+    document.getElementById('newProjectForm').reset();
+    pendingUploadFiles = [];
+    pendingUploadZipBase64 = null;
+    await fetchProjects(true);
+    showToast(`Deployed "${json.data.name}"!`);
+    openProjectDetail(json.data.id);
   } catch (err) {
-    appendOverlayLog(`\n❌ [DEPLOYMENT FAILED]: ${err.message}`);
-    document.getElementById('overlayDeployBadge').className = 'rd-badge rd-badge-error';
-    document.getElementById('overlayDeployBadge').innerText = 'FAILED';
-    document.getElementById('overlayDeploySpinner').style.display = 'none';
-    document.getElementById('overlayDeployStatusText').innerText = `Error: ${err.message}`;
-    document.getElementById('btnOverlayCancel').style.display = 'inline-block';
-    document.getElementById('btnOverlayRetry').style.display = 'inline-block';
+    showToast(err.message);
+  } finally {
+    btn.disabled = false;
+    btn.innerText = 'Deploy Website →';
   }
 }
 
-function closeLiveDeployOverlay() {
-  const overlay = document.getElementById('liveDeployOverlay');
-  if (overlay) {
-    overlay.style.display = 'none';
-    overlay.classList.remove('open');
+// ----------------------------------------------------
+// HELPERS
+// ----------------------------------------------------
+function parseEnvTextClient(rawText) {
+  const out = {};
+  for (let line of String(rawText || '').split(/\r?\n/)) {
+    line = line.trim();
+    if (!line || line.startsWith('#')) continue;
+    if (line.startsWith('export ')) line = line.slice(7).trim();
+    const idx = line.indexOf('=');
+    if (idx <= 0) continue;
+    const k = line.slice(0, idx).trim();
+    let v = line.slice(idx + 1).trim();
+    if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) v = v.slice(1, -1);
+    if (k) out[k] = v;
   }
-  window.history.replaceState({}, '', '/dashboard');
+  return out;
 }
 
-function retryLiveDeploy() {
-  if (activeDeployPayload) {
-    executeLiveDeployPipeline(activeDeployPayload);
-  } else {
-    closeLiveDeployOverlay();
-  }
+function serializeEnvObjClient(env) {
+  return Object.entries(env || {}).map(([k, v]) => `${k}=${v}`).join('\n');
 }
 
-function finishLiveDeployAndShowService() {
-  closeLiveDeployOverlay();
-  switchView('projects');
-  if (activeDeployProject) {
-    highlightProjectCard(activeDeployProject.id);
-  }
+let toastTimer = null;
+function showToast(msg) {
+  const toast = document.getElementById('deploymentSuccessToast');
+  document.getElementById('deploymentSuccessToastMsg').innerText = msg;
+  toast.classList.remove('translate-y-20', 'opacity-0', 'pointer-events-none');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.add('translate-y-20', 'opacity-0', 'pointer-events-none'), 3800);
 }
 
-function highlightProjectCard(projectId) {
-  const card = document.getElementById(`project-${projectId}`);
-  if (card) {
-    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    card.style.transition = 'all 0.4s ease';
-    card.style.boxShadow = '0 0 0 2px #ef233c, 0 10px 30px rgba(239, 35, 60, 0.45)';
-    card.style.transform = 'translateY(-2px)';
-    setTimeout(() => {
-      card.style.boxShadow = '';
-      card.style.transform = '';
-    }, 4000);
-  }
+function openModal(id) { document.getElementById(id)?.classList.add('open'); }
+function closeModal(id) { document.getElementById(id)?.classList.remove('open'); }
+
+function copyText(str) {
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(str).then(() => showToast('Copied to clipboard!')).catch(() => prompt('Copy:', str));
+  else prompt('Copy:', str);
 }
 
-function copyPublicShareLink(url) {
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(url).then(() => {
-      showToast('Public Share Link copied to clipboard! Share it with anyone.', 'success');
-    }).catch(() => {
-      prompt('Copy your public share link:', url);
-    });
-  } else {
-    prompt('Copy your public share link:', url);
-  }
+function escapeHtml(str) {
+  return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function escapeJs(str) {
+  return String(str ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 }

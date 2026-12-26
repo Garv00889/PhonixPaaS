@@ -5,42 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
     <title>Console | PhonixPaaS</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23ef233c'><path d='M12 2c1.1 0 2 .9 2 2 0 .7-.4 1.4-1 1.7V8h4c1.1 0 2 .9 2 2v2.3c.6.3 1 1 1 1.7 0 1.1-.9 2-2 2h-4v2.3c.6.3 1 1 1 1.7 0 1.1-.9 2-2 2s-2-.9-2-2c0-.7.4-1.4 1-1.7V18H8c-1.1 0-2-.9-2-2v-2.3c-.6-.3-1-1-1-1.7 0-1.1.9-2 2-2h4V5.7c-.6-.3-1-1-1-1.7 0-1.1.9-2 2-2z'/></svg>">
-    
-    <!-- Tailwind CSS CDN -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-      tailwind.config = {
-        theme: {
-          extend: {
-            colors: {
-              noir: {
-                950: '#030303',
-                900: '#070707',
-                850: '#0c0c0c',
-                800: '#121212',
-                750: '#181818',
-                700: '#202020',
-              },
-              brand: {
-                red: '#ef233c',
-                redhover: '#d90429',
-                reddark: '#8d0801',
-              }
-            }
-          }
-        }
-      }
-    </script>
 
-    <!-- Iconify CDN -->
-    <script src="https://code.iconify.design/iconify-icon/1.0.7/iconify-icon.min.js"></script>
+    <!-- Precompiled Local Tailwind & Local SVG Icon Sprite (Zero External Dependencies) -->
+    <link rel="stylesheet" href="/css/tailwind.min.css">
+    <script src="/js/icons.js" defer></script>
 
-    <!-- Google Fonts: Manrope, Inter, JetBrains Mono -->
+    <!-- Google Fonts with local sans/mono fallbacks -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Manrope:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
-    <!-- Styles matching main page layout design language -->
+    <!-- Red Noir Design Language -->
     <style>
         :root {
             --accent-red: #ef233c;
@@ -48,13 +23,13 @@
             --accent-red-glow: rgba(239, 35, 60, 0.45);
             --noir-bg: #000000;
             --rd-border: #272727;
-            --rd-font-mono: 'JetBrains Mono', monospace;
+            --rd-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
             --rd-text-main: #ffffff;
             --rd-text-sub: #a1a1aa;
         }
 
         @keyframes fade-in-up {
-            from { opacity: 0; transform: translateY(16px); }
+            from { opacity: 0; transform: translateY(14px); }
             to { opacity: 1; transform: translateY(0); }
         }
 
@@ -63,73 +38,16 @@
             to { --gradient-angle: 360deg; }
         }
 
-        @keyframes animStar {
-            from { transform: translateY(0px); }
-            to { transform: translateY(-2000px); }
+        @property --gradient-angle {
+            syntax: "<angle>";
+            initial-value: 0deg;
+            inherits: false;
         }
 
-        @keyframes fluid-drift-1 {
-            0% { transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
-            33% { transform: translate3d(60px, -40px, 0) scale(1.12) rotate(25deg); }
-            66% { transform: translate3d(-50px, 40px, 0) scale(0.94) rotate(-20deg); }
-            100% { transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
-        }
-
-        @keyframes fluid-drift-2 {
-            0% { transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
-            40% { transform: translate3d(-70px, 60px, 0) scale(1.18) rotate(-35deg); }
-            75% { transform: translate3d(60px, -40px, 0) scale(0.9) rotate(25deg); }
-            100% { transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
-        }
-
-        @property --gradient-angle { 
-            syntax: "<angle>"; 
-            initial-value: 0deg; 
-            inherits: false; 
-        }
-
-        .font-manrope { font-family: 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif; }
+        .font-manrope { font-family: 'Manrope', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
         .font-inter { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
-        .font-mono { font-family: 'JetBrains Mono', monospace; }
+        .font-mono { font-family: var(--rd-font-mono); }
 
-        /* Fluid Ambient Mesh Blobs */
-        .fluid-orb {
-            position: absolute;
-            border-radius: 9999px;
-            pointer-events: none;
-            will-change: transform;
-            transform: translateZ(0);
-        }
-        .fluid-orb-1 {
-            width: min(800px, 90vw);
-            height: min(800px, 90vw);
-            background: radial-gradient(circle at center, rgba(239, 35, 60, 0.16) 0%, rgba(217, 4, 41, 0.08) 45%, transparent 72%);
-            filter: blur(100px);
-            animation: fluid-drift-1 26s ease-in-out infinite;
-        }
-        .fluid-orb-2 {
-            width: min(750px, 85vw);
-            height: min(750px, 85vw);
-            background: radial-gradient(circle at center, rgba(141, 8, 1, 0.22) 0%, rgba(74, 5, 5, 0.12) 50%, transparent 75%);
-            filter: blur(110px);
-            animation: fluid-drift-2 32s ease-in-out infinite;
-        }
-
-        /* Film Grain Noise Texture Overlay */
-        .noise-grain-overlay {
-            position: fixed;
-            inset: 0;
-            width: 100%;
-            height: 100%;
-            pointer-events: none;
-            z-index: 25;
-            opacity: 0.045;
-            mix-blend-mode: overlay;
-            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
-            background-repeat: repeat;
-        }
-
-        /* Top Glowing Scroll Progress Bar */
         #scrollProgressBar {
             position: fixed;
             top: 0;
@@ -146,20 +64,19 @@
             will-change: transform;
         }
 
-        /* Shiny CTA Button */
         .shiny-cta {
             --gradient-angle: 0deg;
             position: relative;
             overflow: hidden;
             border-radius: 9999px;
-            padding: 0.6rem 1.4rem;
+            padding: 0.6rem 1.35rem;
             background: linear-gradient(#000000, #000000) padding-box,
             conic-gradient(from var(--gradient-angle), transparent 0%, #ef233c 6%, #ef233c 16%, #ef233c 30%, transparent 42%, transparent 100%) border-box;
             border: 2px solid transparent;
             cursor: pointer;
             isolation: isolate;
             animation: border-spin 3s linear infinite;
-            transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1);
             display: inline-flex;
             align-items: center;
             justify-content: center;
@@ -167,18 +84,7 @@
 
         .shiny-cta:hover {
             transform: translateY(-1px) scale(1.02);
-            box-shadow: 0 0 25px rgba(239, 35, 60, 0.45);
-        }
-
-        .stars-1 {
-            box-shadow: 234px 124px #fff, 654px 345px #fff, 876px 12px #fff, 1200px 800px #fff,
-                        400px 1500px #fff, 1800px 200px #fff, 100px 1000px #fff, 900px 1900px #fff;
-            opacity: 0.6;
-        }
-        .stars-2 {
-            box-shadow: 123px 456px #fff, 789px 234px #fff, 456px 890px #fff, 1100px 300px #fff,
-                        200px 1200px #fff, 1500px 500px #fff, 600px 1700px #fff;
-            opacity: 0.45;
+            box-shadow: 0 0 24px rgba(239, 35, 60, 0.45);
         }
 
         .selection-red::selection {
@@ -186,44 +92,55 @@
             color: #ffffff;
         }
 
-        /* Glass Card Styling */
         .glass-card {
-            background: linear-gradient(180deg, rgba(20, 20, 20, 0.6) 0%, rgba(6, 6, 6, 0.75) 100%);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
-            transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+            background: linear-gradient(180deg, rgba(16, 16, 20, 0.92) 0%, rgba(6, 6, 8, 0.95) 100%);
+            border: 1px solid rgba(255, 255, 255, 0.09);
+            transition: border-color 0.25s ease, box-shadow 0.25s ease;
         }
 
         .glass-card:hover {
-            border-color: rgba(239, 35, 60, 0.35);
-            box-shadow: 0 16px 36px -10px rgba(0, 0, 0, 0.7), 0 0 30px rgba(239, 35, 60, 0.1);
+            border-color: rgba(239, 35, 60, 0.32);
+            box-shadow: 0 14px 32px -10px rgba(0, 0, 0, 0.75), 0 0 24px rgba(239, 35, 60, 0.08);
         }
 
-        /* Dashboard Views Controller */
         .rd-view {
             display: none;
         }
         .rd-view.active {
             display: block;
-            animation: fade-in-up 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            animation: fade-in-up 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
         }
 
-        /* Navigation Tab Pills */
+        .proj-tab-panel {
+            display: none;
+        }
+        .proj-tab-panel.active {
+            display: block;
+            animation: fade-in-up 0.22s ease forwards;
+        }
+
         .rd-nav-item {
-            padding: 0.45rem 1rem;
+            padding: 0.38rem 0.68rem;
             border-radius: 9999px;
-            font-size: 0.8rem;
+            font-size: 0.74rem;
             font-weight: 500;
             color: #a1a1aa;
             transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
             display: inline-flex;
             align-items: center;
-            gap: 0.45rem;
+            gap: 0.38rem;
             text-decoration: none;
             border: 1px solid transparent;
             cursor: pointer;
             white-space: nowrap;
+        }
+
+        @media (min-width: 1280px) {
+            .rd-nav-item {
+                padding: 0.44rem 0.88rem;
+                font-size: 0.79rem;
+                gap: 0.45rem;
+            }
         }
 
         .rd-nav-item:hover {
@@ -236,10 +153,9 @@
             color: #ffffff;
             background: #ef233c;
             border-color: #ef233c;
-            box-shadow: 0 0 20px rgba(239, 35, 60, 0.45);
+            box-shadow: 0 0 18px rgba(239, 35, 60, 0.45);
         }
 
-        /* Project Filter Pills */
         .rd-tab-pill {
             padding: 0.35rem 0.85rem;
             border-radius: 9999px;
@@ -247,53 +163,160 @@
             font-weight: 600;
             color: #a1a1aa;
             background: rgba(255, 255, 255, 0.04);
-            border: 1px solid rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.09);
             cursor: pointer;
             transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            white-space: nowrap;
         }
 
         .rd-tab-pill:hover {
             color: #ffffff;
-            border-color: rgba(255, 255, 255, 0.2);
+            border-color: rgba(255, 255, 255, 0.22);
         }
 
         .rd-tab-pill.active {
             color: #ffffff;
             background: #ef233c;
             border-color: #ef233c;
-            box-shadow: 0 0 15px rgba(239, 35, 60, 0.4);
+            box-shadow: 0 0 14px rgba(239, 35, 60, 0.4);
         }
 
-        /* Project Card Styling */
         .rd-project-card {
-            background: linear-gradient(180deg, rgba(20, 20, 20, 0.6) 0%, rgba(6, 6, 6, 0.75) 100%);
-            border: 1px solid rgba(255, 255, 255, 0.08);
+            background: linear-gradient(180deg, rgba(20, 20, 24, 0.88) 0%, rgba(7, 7, 10, 0.94) 100%);
+            border: 1px solid rgba(255, 255, 255, 0.09);
             border-radius: 1rem;
-            padding: 1.25rem;
-            backdrop-filter: blur(16px);
-            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            padding: 1.15rem;
+            transition: border-color 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
             position: relative;
             overflow: hidden;
         }
 
         .rd-project-card:hover {
-            border-color: rgba(239, 35, 60, 0.4);
+            border-color: rgba(239, 35, 60, 0.42);
             transform: translateY(-2px);
-            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.6), 0 0 25px rgba(239, 35, 60, 0.1);
+            box-shadow: 0 14px 28px rgba(0, 0, 0, 0.6), 0 0 22px rgba(239, 35, 60, 0.12);
         }
 
-        .rd-project-card.highlighted {
+        .rd-create-project-card {
+            border: 1px dashed rgba(239, 35, 60, 0.35);
+            background: rgba(239, 35, 60, 0.03);
+            border-radius: 1rem;
+            padding: 1.25rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            min-height: 150px;
+        }
+        .rd-create-project-card:hover {
             border-color: #ef233c;
-            box-shadow: 0 0 35px rgba(239, 35, 60, 0.5);
+            background: rgba(239, 35, 60, 0.08);
         }
 
-        /* Modals */
+        .rd-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            padding: 0.18rem 0.55rem;
+            border-radius: 9999px;
+            font-size: 10px;
+            font-family: var(--rd-font-mono);
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            white-space: nowrap;
+        }
+        .rd-badge-success { background: rgba(16, 185, 129, 0.14); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); }
+        .rd-badge-error   { background: rgba(239, 35, 60, 0.16); color: #ff6b81; border: 1px solid rgba(239, 35, 60, 0.35); }
+        .rd-badge-warn    { background: rgba(234, 179, 8, 0.14); color: #facc15; border: 1px solid rgba(234, 179, 8, 0.3); }
+        .rd-badge-neutral { background: rgba(255, 255, 255, 0.06); color: #d4d4d8; border: 1px solid rgba(255, 255, 255, 0.14); }
+
+        .rd-mini-btn {
+            padding: 0.28rem 0.65rem;
+            border-radius: 0.5rem;
+            font-size: 11px;
+            font-family: var(--rd-font-mono);
+            font-weight: 600;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.11);
+            color: #e4e4e7;
+            cursor: pointer;
+            transition: all 0.18s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            white-space: nowrap;
+        }
+        .rd-mini-btn:hover {
+            border-color: #ef233c;
+            color: #ffffff;
+            background: rgba(239, 35, 60, 0.14);
+        }
+        .rd-mini-btn-primary {
+            background: #ef233c;
+            border-color: #ef233c;
+            color: #ffffff;
+        }
+        .rd-mini-btn-primary:hover {
+            background: #d90429;
+            border-color: #d90429;
+        }
+
+        .rd-input, .rd-select, .rd-textarea {
+            width: 100%;
+            background: rgba(0, 0, 0, 0.65);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 0.75rem;
+            padding: 0.55rem 0.85rem;
+            font-size: 0.75rem;
+            color: #ffffff;
+            font-family: var(--rd-font-mono);
+            outline: none;
+            transition: border-color 0.2s ease;
+        }
+        .rd-select {
+            background: #121216;
+        }
+        .rd-input:focus, .rd-select:focus, .rd-textarea:focus {
+            border-color: #ef233c;
+        }
+
+        .rd-env-row {
+            display: grid;
+            grid-template-columns: 5fr 6fr auto;
+            gap: 0.5rem;
+            align-items: center;
+        }
+
+        .rd-metrics-grid-4 {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 0.75rem;
+        }
+        @media (min-width: 1024px) {
+            .rd-metrics-grid-4 {
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+                gap: 1rem;
+            }
+        }
+
+        .rd-metrics-grid-3 {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 0.6rem;
+        }
+
         .rd-modal-overlay {
             position: fixed;
             inset: 0;
             z-index: 70;
-            background: rgba(0, 0, 0, 0.85);
-            backdrop-filter: blur(12px);
+            background: rgba(0, 0, 0, 0.88);
             display: none;
             align-items: center;
             justify-content: center;
@@ -302,12 +325,11 @@
 
         .rd-modal-overlay.open {
             display: flex;
-            animation: fade-in-up 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+            animation: fade-in-up 0.22s cubic-bezier(0.16, 1, 0.3, 1);
         }
 
-        /* Mobile Menu Drawer */
         #mobileMenuDrawer {
-            transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.35s ease;
+            transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease;
             transform: translateY(-100%);
         }
         #mobileMenuDrawer.active {
@@ -316,21 +338,10 @@
             pointer-events: auto;
         }
 
-        /* Custom Scrollbar */
-        ::-webkit-scrollbar {
-            width: 6px;
-            height: 6px;
-        }
-        ::-webkit-scrollbar-track {
-            background: #020202;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #1f1f1f;
-            border-radius: 4px;
-        }
-        ::-webkit-scrollbar-thumb:hover {
-            background: #ef233c;
-        }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #020202; }
+        ::-webkit-scrollbar-thumb { background: #222226; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #ef233c; }
     </style>
 </head>
 <body class="selection-red bg-black text-white font-inter relative overflow-x-hidden antialiased min-h-screen flex flex-col justify-between">
@@ -338,28 +349,16 @@
     <!-- Top Glowing Scroll Progress Indicator -->
     <div id="scrollProgressBar"></div>
 
-    <!-- Film Grain / Gradient Noise Texture -->
-    <div class="noise-grain-overlay"></div>
-
-    <!-- Interactive Fluid Cursor Ambient Spotlight (Desktop Only) -->
-    <div id="fluidMouseGlow" class="fixed pointer-events-none rounded-full w-[600px] h-[600px] bg-red-600/[0.07] blur-[120px] z-10 -translate-x-1/2 -translate-y-1/2 opacity-0 lg:opacity-100 will-change-transform"></div>
-
     <!-- Global Background Elements (Red Noir Atmosphere) -->
     <div id="backgroundContainer" class="fixed inset-0 z-0 pointer-events-none overflow-hidden">
         <div class="absolute inset-0 bg-gradient-to-b from-[#1b0505] via-[#090202] to-black"></div>
-        <div class="fluid-orb fluid-orb-1 top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2"></div>
-        <div class="fluid-orb fluid-orb-2 top-3/4 left-1/3 -translate-x-1/2 -translate-y-1/2"></div>
-        <div class="absolute top-0 left-0 w-[1px] h-[1px] bg-transparent stars-1 animate-[animStar_60s_linear_infinite]"></div>
-        <div class="absolute top-0 left-0 w-[2px] h-[2px] bg-transparent stars-2 animate-[animStar_90s_linear_infinite]"></div>
+        <div class="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(239,35,60,0.16),transparent_60%)]"></div>
         <div class="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.025)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.025)_1px,transparent_1px)] bg-[size:40px_40px] [mask-image:radial-gradient(circle_at_center,black_45%,transparent_85%)]"></div>
     </div>
 
-    <!-- Hidden compatibility iframe for app.js -->
-    <iframe id="globalBgShaderIframe" src="about:blank" style="display:none;" title="bg"></iframe>
-
-    <!-- Floating Responsive Pill Navbar (Consistent with Main Page) -->
+    <!-- Floating Responsive Pill Navbar (Red Noir Design) -->
     <header class="fixed top-0 left-0 w-full z-50 pt-3 sm:pt-5 px-3 sm:px-6 pointer-events-none">
-        <nav class="max-w-7xl mx-auto flex items-center justify-between bg-black/75 backdrop-blur-2xl border border-white/10 rounded-full px-3.5 sm:px-6 py-2 sm:py-3 shadow-[0_10px_35px_rgba(0,0,0,0.85)] pointer-events-auto">
+        <nav class="max-w-7xl mx-auto flex items-center justify-between bg-[#08080a]/95 border border-white/10 rounded-full px-3.5 sm:px-5 py-2 sm:py-2.5 shadow-[0_8px_28px_rgba(0,0,0,0.85)] pointer-events-auto">
             <!-- Brand Logo -->
             <a href="/" class="flex items-center gap-2 group shrink-0">
                 <div class="w-6 h-6 sm:w-7 sm:h-7 bg-[#ef233c] rounded-md rotate-45 flex items-center justify-center shadow-[0_0_15px_rgba(239,35,60,0.8)] group-hover:scale-105 transition-transform duration-300">
@@ -367,15 +366,19 @@
                 </div>
                 <span class="text-base sm:text-lg font-bold font-manrope tracking-tight text-white flex items-center gap-1">
                     Phonix<span class="text-[#ef233c]">PaaS</span>
-                    <span class="text-[9px] uppercase font-mono tracking-widest px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-zinc-400 ml-1.5 hidden md:inline">Console</span>
+                    <span class="text-[9px] uppercase font-mono tracking-widest px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-zinc-400 ml-1 hidden xl:inline">Console</span>
                 </span>
             </a>
-            
-            <!-- Desktop View Tabs (rd-sidebar-nav container for app.js compatibility) -->
-            <div class="hidden lg:flex items-center gap-1.5 rd-sidebar-nav" id="desktopNavTabs">
+
+            <!-- Desktop Pill Navigation Tabs -->
+            <div class="hidden lg:flex items-center gap-1 rd-sidebar-nav" id="desktopNavTabs">
                 <a href="#dashboard" class="rd-nav-item active" data-view="dashboard">
                     <iconify-icon icon="lucide:layout-grid" class="w-3.5 h-3.5"></iconify-icon>
                     <span>Overview</span>
+                </a>
+                <a href="#nodes" class="rd-nav-item" data-view="nodes">
+                    <iconify-icon icon="lucide:smartphone" class="w-3.5 h-3.5"></iconify-icon>
+                    <span>Phone Nodes</span>
                 </a>
                 <a href="#projects" class="rd-nav-item" data-view="projects">
                     <iconify-icon icon="lucide:server" class="w-3.5 h-3.5"></iconify-icon>
@@ -385,13 +388,17 @@
                     <iconify-icon icon="lucide:git-commit" class="w-3.5 h-3.5"></iconify-icon>
                     <span>Deployments</span>
                 </a>
+                <a href="#envgroups" class="rd-nav-item" data-view="envgroups">
+                    <iconify-icon icon="lucide:key" class="w-3.5 h-3.5"></iconify-icon>
+                    <span>Env Groups</span>
+                </a>
                 <a href="#networking" class="rd-nav-item" data-view="networking">
                     <iconify-icon icon="lucide:globe" class="w-3.5 h-3.5"></iconify-icon>
                     <span>Tunnels</span>
                 </a>
-                <a href="#monitoring" class="rd-nav-item" data-view="monitoring">
-                    <iconify-icon icon="lucide:activity" class="w-3.5 h-3.5"></iconify-icon>
-                    <span>Hardware & Logs</span>
+                <a href="#devtools" class="rd-nav-item" data-view="devtools">
+                    <iconify-icon icon="lucide:terminal" class="w-3.5 h-3.5"></iconify-icon>
+                    <span>Console</span>
                 </a>
                 <a href="#settings" class="rd-nav-item" data-view="settings">
                     <iconify-icon icon="lucide:settings" class="w-3.5 h-3.5"></iconify-icon>
@@ -400,9 +407,15 @@
             </div>
 
             <!-- Action Controls (Right Side) -->
-            <div class="flex items-center gap-2 sm:gap-3">
+            <div class="flex items-center gap-2 shrink-0">
+                <!-- Phone Node Live Badge -->
+                <button type="button" id="phoneConnectionBadge" onclick="switchView('nodes')" class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-[11px] font-mono text-zinc-300 hover:border-[#ef233c]/50 transition-colors cursor-pointer" title="Remote Android Termux Phone Status">
+                    <span class="w-2 h-2 rounded-full bg-yellow-400" id="phoneBadgeDot"></span>
+                    <span id="phoneBadgeText" class="max-w-[110px] truncate">Connect Phone</span>
+                </button>
+
                 <!-- Telemetry Live Pill -->
-                <div class="hidden sm:flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-xs font-mono text-zinc-300 cursor-pointer hover:border-[#ef233c]/50 transition-colors" id="telemetryPill" title="Device Battery & Temperature">
+                <div class="hidden xl:flex items-center gap-2 px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-[11px] font-mono text-zinc-300 cursor-pointer hover:border-[#ef233c]/50 transition-colors" id="telemetryPill" title="Hardware Telemetry & Sysfs" onclick="switchView('monitoring')">
                     <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" id="telemetryDot"></span>
                     <span id="topbarBattery">--%</span>
                     <span class="text-zinc-600">|</span>
@@ -410,26 +423,26 @@
                 </div>
 
                 <!-- + New Deploy Shiny Button -->
-                <button id="btnOpenNewProjectModal" class="shiny-cta text-[11px] sm:text-xs font-bold uppercase tracking-wider text-white !py-1 !px-2.5 sm:!py-1.5 sm:!px-4">
+                <button type="button" id="btnOpenNewProjectModal" onclick="openNewProjectModal()" class="shiny-cta text-[11px] sm:text-xs font-bold uppercase tracking-wider text-white !py-1 !px-2.5 sm:!py-1.5 sm:!px-3.5">
                     <span class="relative z-10 flex items-center gap-1">
                         <iconify-icon icon="lucide:plus" class="w-3.5 h-3.5 text-[#ef233c]"></iconify-icon>
-                        <span class="hidden sm:inline">New Deploy</span>
-                        <span class="sm:hidden">Deploy</span>
+                        <span class="hidden sm:inline">Deploy</span>
+                        <span class="sm:hidden">New</span>
                     </span>
                 </button>
 
-                <!-- User Avatar Pill (Hidden on mobile to save space) -->
-                <div class="hidden sm:flex w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#ef233c] text-white items-center justify-center font-bold text-xs shadow-[0_0_15px_rgba(239,35,60,0.5)] cursor-pointer" id="topNavUserAvatar" title="User Profile" onclick="switchView('settings')">
+                <!-- User Avatar Pill -->
+                <div class="hidden sm:flex w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#ef233c] text-white items-center justify-center font-bold text-xs shadow-[0_0_15px_rgba(239,35,60,0.5)] cursor-pointer" id="topNavUserAvatar" title="Account & Settings" onclick="switchView('settings')">
                     A
                 </div>
 
                 <!-- Sign Out Button (Desktop) -->
-                <button id="btnDashboardSignOut" onclick="handleLogout()" class="hidden md:flex p-2 rounded-full bg-white/5 border border-white/10 text-zinc-400 hover:text-white hover:bg-white/10 transition-colors" title="Sign Out">
+                <button type="button" id="btnDashboardSignOut" onclick="handleLogout()" class="hidden md:flex p-1.5 rounded-full bg-white/5 border border-white/10 text-zinc-400 hover:text-white hover:bg-white/10 transition-colors" title="Sign Out">
                     <iconify-icon icon="lucide:log-out" class="w-4 h-4"></iconify-icon>
                 </button>
 
-                <!-- Mobile Hamburger Menu Button (< 1024px) -->
-                <button id="mobileMenuBtn" onclick="toggleMobileMenu(true)" class="p-1.5 sm:p-2 rounded-full bg-white/5 border border-white/10 text-zinc-300 hover:text-white lg:hidden" aria-label="Open mobile navigation menu">
+                <!-- Mobile Hamburger Menu Button -->
+                <button type="button" id="mobileMenuBtn" onclick="toggleMobileMenu(true)" class="p-1.5 sm:p-2 rounded-full bg-white/5 border border-white/10 text-zinc-300 hover:text-white lg:hidden" aria-label="Open mobile navigation menu">
                     <iconify-icon icon="lucide:menu" class="w-5 h-5 block"></iconify-icon>
                 </button>
             </div>
@@ -437,81 +450,100 @@
     </header>
 
     <!-- Mobile Drawer Navigation -->
-    <div id="mobileMenuDrawer" class="fixed inset-0 z-50 bg-black/95 backdrop-blur-2xl opacity-0 pointer-events-none flex flex-col justify-between p-6 overflow-y-auto">
+    <div id="mobileMenuDrawer" class="fixed inset-0 z-50 bg-black/95 opacity-0 pointer-events-none flex flex-col justify-between p-6 overflow-y-auto">
         <div class="flex items-center justify-between border-b border-white/10 pb-4">
             <div class="flex items-center gap-2.5">
-                <div class="w-7 h-7 bg-[#ef233c] rounded-lg flex items-center justify-center shadow-[0_0_15px_rgba(239,35,60,0.7)]">
-                    <svg width="16" height="16" viewBox="0 0 21 21" fill="white">
-                        <path d="M15.6491 0.00582604C12.9679 -0.120371 10.7133 1.81847 10.3286 4.373C10.3134 4.49154 10.2905 4.60627 10.2715 4.72099C9.67356 7.90268 6.88955 10.3119 3.5457 10.3119C2.35364 10.3119 1.23395 10.006 0.258977 9.47058C0.140914 9.40557 0 9.4897 0 9.62354V10.3081V20.6218H10.2677V12.8894C10.2677 11.4668 11.4178 10.3119 12.8346 10.3119H15.4015C18.3074 10.3119 20.6458 7.89121 20.5315 4.94662C20.4287 2.29649 18.2884 0.132023 15.6491 0.00582604Z"/>
-                    </svg>
+                <div class="w-7 h-7 bg-[#ef233c] rounded-md rotate-45 flex items-center justify-center shadow-[0_0_15px_rgba(239,35,60,0.7)]">
+                    <div class="w-2 h-2 bg-black rounded-sm -rotate-45"></div>
                 </div>
                 <span class="text-xl font-bold font-manrope text-white">Phonix<span class="text-[#ef233c]">PaaS</span> Console</span>
             </div>
-            <button onclick="toggleMobileMenu(false)" class="p-2 rounded-full bg-white/5 border border-white/10 text-zinc-300 hover:text-white">
+            <button type="button" onclick="toggleMobileMenu(false)" class="p-2 rounded-full bg-white/5 border border-white/10 text-zinc-300 hover:text-white">
                 <iconify-icon icon="lucide:x" class="w-6 h-6"></iconify-icon>
             </button>
         </div>
 
-        <div class="flex flex-col gap-2 py-6 text-base font-medium font-manrope rd-sidebar-nav">
-            <a href="#dashboard" onclick="toggleMobileMenu(false); switchView('dashboard');" class="rd-nav-item px-4 py-3 rounded-xl hover:bg-white/5 text-zinc-300 hover:text-white transition-colors flex items-center justify-between" data-view="dashboard">
+        <div class="flex flex-col gap-2 py-5 text-base font-medium font-manrope rd-sidebar-nav">
+            <a href="#dashboard" onclick="toggleMobileMenu(false); switchView('dashboard');" class="rd-nav-item px-4 py-3 rounded-xl flex items-center justify-between" data-view="dashboard">
                 <span class="flex items-center gap-3"><iconify-icon icon="lucide:layout-grid" class="w-4 h-4"></iconify-icon> Overview & Health</span>
                 <iconify-icon icon="lucide:chevron-right" class="text-zinc-600"></iconify-icon>
             </a>
-            <a href="#projects" onclick="toggleMobileMenu(false); switchView('projects');" class="rd-nav-item px-4 py-3 rounded-xl hover:bg-white/5 text-zinc-300 hover:text-white transition-colors flex items-center justify-between" data-view="projects">
+            <a href="#nodes" onclick="toggleMobileMenu(false); switchView('nodes');" class="rd-nav-item px-4 py-3 rounded-xl flex items-center justify-between" data-view="nodes">
+                <span class="flex items-center gap-3"><iconify-icon icon="lucide:smartphone" class="w-4 h-4"></iconify-icon> Phone Nodes (Termux)</span>
+                <iconify-icon icon="lucide:chevron-right" class="text-zinc-600"></iconify-icon>
+            </a>
+            <a href="#projects" onclick="toggleMobileMenu(false); switchView('projects');" class="rd-nav-item px-4 py-3 rounded-xl flex items-center justify-between" data-view="projects">
                 <span class="flex items-center gap-3"><iconify-icon icon="lucide:server" class="w-4 h-4"></iconify-icon> Projects & Services</span>
                 <iconify-icon icon="lucide:chevron-right" class="text-zinc-600"></iconify-icon>
             </a>
-            <a href="#deployments" onclick="toggleMobileMenu(false); switchView('deployments');" class="rd-nav-item px-4 py-3 rounded-xl hover:bg-white/5 text-zinc-300 hover:text-white transition-colors flex items-center justify-between" data-view="deployments">
-                <span class="flex items-center gap-3"><iconify-icon icon="lucide:git-commit" class="w-4 h-4"></iconify-icon> Deployments & Releases</span>
+            <a href="#deployments" onclick="toggleMobileMenu(false); switchView('deployments');" class="rd-nav-item px-4 py-3 rounded-xl flex items-center justify-between" data-view="deployments">
+                <span class="flex items-center gap-3"><iconify-icon icon="lucide:git-commit" class="w-4 h-4"></iconify-icon> Deployments & Snapshots</span>
                 <iconify-icon icon="lucide:chevron-right" class="text-zinc-600"></iconify-icon>
             </a>
-            <a href="#networking" onclick="toggleMobileMenu(false); switchView('networking');" class="rd-nav-item px-4 py-3 rounded-xl hover:bg-white/5 text-zinc-300 hover:text-white transition-colors flex items-center justify-between" data-view="networking">
+            <a href="#envgroups" onclick="toggleMobileMenu(false); switchView('envgroups');" class="rd-nav-item px-4 py-3 rounded-xl flex items-center justify-between" data-view="envgroups">
+                <span class="flex items-center gap-3"><iconify-icon icon="lucide:key" class="w-4 h-4"></iconify-icon> Env Groups (.env)</span>
+                <iconify-icon icon="lucide:chevron-right" class="text-zinc-600"></iconify-icon>
+            </a>
+            <a href="#networking" onclick="toggleMobileMenu(false); switchView('networking');" class="rd-nav-item px-4 py-3 rounded-xl flex items-center justify-between" data-view="networking">
                 <span class="flex items-center gap-3"><iconify-icon icon="lucide:globe" class="w-4 h-4"></iconify-icon> Tunnels, Domains & Ports</span>
                 <iconify-icon icon="lucide:chevron-right" class="text-zinc-600"></iconify-icon>
             </a>
-            <a href="#monitoring" onclick="toggleMobileMenu(false); switchView('monitoring');" class="rd-nav-item px-4 py-3 rounded-xl hover:bg-white/5 text-zinc-300 hover:text-white transition-colors flex items-center justify-between" data-view="monitoring">
-                <span class="flex items-center gap-3"><iconify-icon icon="lucide:activity" class="w-4 h-4"></iconify-icon> Hardware Diagnostics & Logs</span>
+            <a href="#monitoring" onclick="toggleMobileMenu(false); switchView('monitoring');" class="rd-nav-item px-4 py-3 rounded-xl flex items-center justify-between" data-view="monitoring">
+                <span class="flex items-center gap-3"><iconify-icon icon="lucide:activity" class="w-4 h-4"></iconify-icon> Hardware & Processes</span>
                 <iconify-icon icon="lucide:chevron-right" class="text-zinc-600"></iconify-icon>
             </a>
-            <a href="#settings" onclick="toggleMobileMenu(false); switchView('settings');" class="rd-nav-item px-4 py-3 rounded-xl hover:bg-white/5 text-zinc-300 hover:text-white transition-colors flex items-center justify-between" data-view="settings">
-                <span class="flex items-center gap-3"><iconify-icon icon="lucide:settings" class="w-4 h-4"></iconify-icon> Platform Settings & Cluster</span>
+            <a href="#devtools" onclick="toggleMobileMenu(false); switchView('devtools');" class="rd-nav-item px-4 py-3 rounded-xl flex items-center justify-between" data-view="devtools">
+                <span class="flex items-center gap-3"><iconify-icon icon="lucide:terminal" class="w-4 h-4"></iconify-icon> Termux Shell & Webhooks</span>
+                <iconify-icon icon="lucide:chevron-right" class="text-zinc-600"></iconify-icon>
+            </a>
+            <a href="#settings" onclick="toggleMobileMenu(false); switchView('settings');" class="rd-nav-item px-4 py-3 rounded-xl flex items-center justify-between" data-view="settings">
+                <span class="flex items-center gap-3"><iconify-icon icon="lucide:settings" class="w-4 h-4"></iconify-icon> Settings & Backup</span>
                 <iconify-icon icon="lucide:chevron-right" class="text-zinc-600"></iconify-icon>
             </a>
         </div>
 
         <div class="flex flex-col gap-3 pt-4 border-t border-white/10">
-            <button onclick="toggleMobileMenu(false); openModal('newProjectModal');" class="w-full py-3.5 rounded-full bg-[#ef233c] hover:bg-[#d90429] text-white font-bold font-manrope text-sm uppercase tracking-wider shadow-[0_0_25px_rgba(239,35,60,0.5)] flex items-center justify-center gap-2">
-                <span>+ Deploy New Service</span>
+            <button type="button" onclick="toggleMobileMenu(false); openConnectPhoneModal();" class="w-full py-3 rounded-full bg-white/5 border border-white/10 text-white font-semibold font-manrope text-sm">
+                Pair Android Phone (Termux)
             </button>
-            <button onclick="handleLogout()" class="w-full py-3 rounded-full bg-white/5 border border-white/10 text-zinc-400 hover:text-white font-semibold font-manrope text-sm text-center">
+            <button type="button" onclick="toggleMobileMenu(false); openNewProjectModal();" class="w-full py-3.5 rounded-full bg-[#ef233c] hover:bg-[#d90429] text-white font-bold font-manrope text-sm uppercase tracking-wider shadow-[0_0_25px_rgba(239,35,60,0.5)]">
+                + Deploy New Service
+            </button>
+            <button type="button" onclick="handleLogout()" class="w-full py-3 rounded-full bg-white/5 border border-white/10 text-zinc-400 hover:text-white font-semibold font-manrope text-sm text-center">
                 Sign Out
             </button>
         </div>
     </div>
 
     <!-- MAIN APP WRAPPER -->
-    <main class="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6 pt-24 sm:pt-28 pb-16">
-        
+    <main class="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6 pt-24 sm:pt-28 pb-16 flex-1">
+
         <!-- Top Context Header Bar (Breadcrumb & Search) -->
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
-            <div class="flex items-center gap-2 text-xs font-mono">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+            <div class="flex flex-wrap items-center gap-2 text-xs font-mono">
                 <span class="text-zinc-500 uppercase tracking-wider" id="breadcrumbSection">Overview</span>
                 <span class="text-zinc-700">/</span>
                 <span class="text-white font-semibold" id="breadcrumbPage">Dashboard & Health</span>
-                <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 uppercase font-mono ml-2">Node Online</span>
+                <span id="activeNodeStatusPill" class="rd-badge rd-badge-warn ml-1">Checking Node...</span>
             </div>
 
-            <div class="flex items-center gap-3 w-full sm:w-auto">
+            <div class="flex items-center gap-2.5 w-full sm:w-auto">
                 <!-- Search Box -->
-                <div class="relative flex-1 sm:w-64">
+                <div class="relative flex-1 sm:w-60">
                     <iconify-icon icon="lucide:search" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500 w-4 h-4"></iconify-icon>
                     <input type="text" id="projectSearchInput" placeholder="Search services..." class="w-full bg-black/60 border border-white/10 rounded-full pl-9 pr-4 py-2 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-[#ef233c] font-mono transition-colors">
                 </div>
 
+                <!-- Pair Phone Button -->
+                <button type="button" onclick="openConnectPhoneModal()" class="px-3.5 py-2 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-zinc-200 hover:text-white transition-all flex items-center gap-1.5 shrink-0" title="Pair Android Termux Phone">
+                    <iconify-icon icon="lucide:smartphone" class="w-3.5 h-3.5 text-[#ef233c]"></iconify-icon>
+                    <span class="hidden md:inline">Pair Phone</span>
+                </button>
+
                 <!-- Master Sleep Toggle -->
-                <button id="sidebarSleepBtn" class="px-3.5 py-2 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-zinc-300 hover:text-white transition-all flex items-center gap-1.5 shrink-0" title="Scale-to-Zero Standby Mode">
+                <button type="button" id="sidebarSleepBtn" class="px-3.5 py-2 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-zinc-300 hover:text-white transition-all flex items-center gap-1.5 shrink-0" title="Sleep All Websites">
                     <iconify-icon icon="lucide:moon" class="w-3.5 h-3.5 text-yellow-400"></iconify-icon>
-                    <span class="hidden sm:inline">Standby Sleep</span>
+                    <span class="hidden sm:inline">Sleep All</span>
                 </button>
             </div>
         </div>
@@ -520,103 +552,119 @@
         <!-- VIEW 1: DASHBOARD & HEALTH OVERVIEW (#view-dashboard) -->
         <!-- ============================================================== -->
         <div id="view-dashboard" class="rd-view active space-y-6">
-            
-            <!-- Hardware HUD Card (Exact match with Main Page HUD) -->
-            <div class="w-full border border-white/10 bg-gradient-to-b from-zinc-950/85 to-black/90 rounded-2xl p-4 sm:p-6 md:p-8 backdrop-blur-2xl shadow-[0_20px_60px_rgba(0,0,0,0.8),0_0_40px_rgba(239,35,60,0.08)] relative overflow-hidden">
-                <div class="absolute -top-24 -right-24 w-60 h-60 bg-red-600/10 rounded-full blur-3xl pointer-events-none"></div>
 
+            <!-- Remote Phone Server Connection Banner -->
+            <div class="glass-card rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 border border-white/10" id="dashPhoneBanner">
+                <div class="flex items-start sm:items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-[#ef233c]/15 border border-[#ef233c]/30 flex items-center justify-center shrink-0">
+                        <iconify-icon icon="lucide:smartphone" class="w-5 h-5 text-[#ef233c]"></iconify-icon>
+                    </div>
+                    <div>
+                        <div class="text-sm font-bold font-manrope text-white" id="dashPhoneBannerTitle">Connect Your Android Phone (Termux)</div>
+                        <div class="text-xs text-zinc-400 font-mono mt-0.5" id="dashPhoneBannerSub">Deployed websites & .env secrets live on your phone and go DOWN automatically when turned off.</div>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 shrink-0" id="dashPhoneBannerActions">
+                    <button type="button" onclick="openConnectPhoneModal()" class="px-4 py-2 rounded-xl bg-[#ef233c] hover:bg-[#d90429] text-white text-xs font-bold uppercase tracking-wider">+ Pair Phone</button>
+                </div>
+            </div>
+
+            <!-- Hardware HUD Card (Original Red Noir Design) -->
+            <div class="w-full border border-white/10 bg-gradient-to-b from-zinc-950/90 to-black rounded-2xl p-4 sm:p-6 md:p-8 shadow-[0_20px_50px_rgba(0,0,0,0.8),0_0_30px_rgba(239,35,60,0.08)] relative overflow-hidden">
                 <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between pb-4 sm:pb-6 border-b border-white/5 gap-3">
                     <div class="flex items-center gap-3">
                         <div class="relative flex h-3 w-3 shrink-0">
-                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                            <span class="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
+                            <span class="relative inline-flex rounded-full h-3 w-3 bg-emerald-500" id="hudStatusDot"></span>
                         </div>
                         <div>
                             <div class="text-xs sm:text-sm font-semibold font-manrope text-white flex flex-wrap items-center gap-1.5 sm:gap-2">
-                                <span id="workspaceTitle">Termux Edge Node #1</span>
-                                <span class="text-zinc-400 font-mono text-[11px]">(Snapdragon 865)</span>
-                                <span class="text-[9px] sm:text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-mono" id="statBatteryStatusBadge">CHARGING</span>
+                                <span id="workspaceTitle">PhonixPaaS Edge Cluster</span>
+                                <span class="text-zinc-400 font-mono text-[11px]" id="workspaceArchTag">(Active Node)</span>
+                                <span class="text-[9px] sm:text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-mono" id="statBatteryStatusBadge">READY</span>
                             </div>
-                            <div class="text-[10px] sm:text-xs text-zinc-500 font-mono">Battery-Aware Kernel Supervised Process Tree • Port 4000</div>
+                            <div class="text-[10px] sm:text-xs text-zinc-500 font-mono">Phone-Hosted Reverse Proxy • Battery-Aware Supervisor • Instant Share Links</div>
                         </div>
                     </div>
-                    
+
                     <!-- Quick Ingress / Tunnel Pill -->
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
                         <div id="dashTunnelUrl" class="text-xs font-mono text-zinc-400 bg-white/5 border border-white/10 px-3 py-1.5 rounded-xl flex items-center gap-1.5">
                             <span class="w-2 h-2 rounded-full bg-[#ef233c]"></span>
-                            <span class="truncate max-w-[200px]">Tunnel: inactive</span>
+                            <span class="truncate max-w-[220px]">Tunnel: inactive</span>
                         </div>
-                        <button id="dashTunnelToggleBtn" class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-[#ef233c] hover:bg-[#d90429] text-white transition-colors">Start</button>
+                        <button type="button" id="dashTunnelToggleBtn" class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-[#ef233c] hover:bg-[#d90429] text-white transition-colors">Start Tunnel</button>
                     </div>
                 </div>
 
-                <!-- Telemetry 4-Metric Grid (Responsive 2x2 on Mobile, 4x1 on Tablet/Desktop) -->
-                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mt-6">
+                <!-- Telemetry 4-Metric Grid -->
+                <div class="rd-metrics-grid-4 mt-6">
                     <!-- Metric 1: Battery -->
                     <div class="p-3.5 sm:p-4 rounded-xl bg-white/[0.02] border border-white/5 hover:border-white/10 transition-all">
                         <div class="flex items-center justify-between text-[11px] sm:text-xs text-zinc-400 mb-1.5">
                             <span class="flex items-center gap-1.5"><iconify-icon icon="lucide:battery-charging" class="text-emerald-400"></iconify-icon> Battery</span>
-                            <span class="text-emerald-400 font-mono text-[9px] sm:text-[10px]">Trickle Guard</span>
+                            <span class="text-emerald-400 font-mono text-[9px] sm:text-[10px]">Thermal Guard</span>
                         </div>
-                        <div class="text-xl sm:text-2xl font-bold font-manrope text-white" id="statBatteryVal">88%</div>
+                        <div class="text-xl sm:text-2xl font-bold font-manrope text-white" id="statBatteryVal">--%</div>
                         <div class="w-full bg-zinc-800/80 h-1.5 rounded-full mt-2.5 overflow-hidden">
-                            <div id="statBatteryBar" class="bg-gradient-to-r from-emerald-500 to-[#ef233c] h-full rounded-full transition-all duration-500" style="width: 88%;"></div>
+                            <div id="statBatteryBar" class="bg-gradient-to-r from-emerald-500 to-[#ef233c] h-full rounded-full transition-all duration-500" style="width: 0%;"></div>
                         </div>
-                        <div class="text-[9px] sm:text-[10px] text-zinc-400 font-mono mt-1.5 truncate" id="statBatterySub">Temp: 31.5°C · Cell: 4.15V</div>
+                        <div class="text-[9px] sm:text-[10px] text-zinc-400 font-mono mt-1.5 truncate" id="statBatterySub">Reading node sensors...</div>
                     </div>
 
                     <!-- Metric 2: RAM -->
                     <div class="p-3.5 sm:p-4 rounded-xl bg-white/[0.02] border border-white/5 hover:border-white/10 transition-all">
                         <div class="flex items-center justify-between text-[11px] sm:text-xs text-zinc-400 mb-1.5">
                             <span class="flex items-center gap-1.5"><iconify-icon icon="lucide:cpu" class="text-blue-400"></iconify-icon> RAM Usage</span>
-                            <span class="text-blue-400 font-mono text-[10px]" id="statRamPercent">12%</span>
+                            <span class="text-blue-400 font-mono text-[10px]" id="statRamPercent">0%</span>
                         </div>
-                        <div class="text-xl sm:text-2xl font-bold font-manrope text-white" id="statRamVal">26.8 <span class="text-xs font-normal text-zinc-500 font-mono">MB</span></div>
+                        <div class="text-xl sm:text-2xl font-bold font-manrope text-white" id="statRamVal">-- MB</div>
                         <div class="w-full bg-zinc-800/80 h-1.5 rounded-full mt-2.5 overflow-hidden">
-                            <div id="statRamBar" class="bg-blue-400 h-full rounded-full transition-all duration-500" style="width: 12%;"></div>
+                            <div id="statRamBar" class="bg-blue-400 h-full rounded-full transition-all duration-500" style="width: 0%;"></div>
                         </div>
-                        <div class="text-[9px] sm:text-[10px] text-zinc-500 font-mono mt-1.5" id="statRamSub">3.97 GB Free</div>
+                        <div class="text-[9px] sm:text-[10px] text-zinc-500 font-mono mt-1.5 truncate" id="statRamSub">--</div>
                     </div>
 
                     <!-- Metric 3: Storage -->
                     <div class="p-3.5 sm:p-4 rounded-xl bg-white/[0.02] border border-white/5 hover:border-white/10 transition-all">
                         <div class="flex items-center justify-between text-[11px] sm:text-xs text-zinc-400 mb-1.5">
                             <span class="flex items-center gap-1.5"><iconify-icon icon="lucide:hard-drive" class="text-purple-400"></iconify-icon> Flash Disk</span>
-                            <span class="text-purple-400 font-mono text-[10px]" id="statStoragePercent">24%</span>
+                            <span class="text-purple-400 font-mono text-[10px]" id="statStoragePercent">0%</span>
                         </div>
-                        <div class="text-xl sm:text-2xl font-bold font-manrope text-white" id="statStorageVal">32.4 <span class="text-xs font-normal text-zinc-500 font-mono">GB</span></div>
+                        <div class="text-xl sm:text-2xl font-bold font-manrope text-white" id="statStorageVal">-- GB</div>
                         <div class="w-full bg-zinc-800/80 h-1.5 rounded-full mt-2.5 overflow-hidden">
-                            <div id="statStorageBar" class="bg-purple-400 h-full rounded-full transition-all duration-500" style="width: 24%;"></div>
+                            <div id="statStorageBar" class="bg-purple-400 h-full rounded-full transition-all duration-500" style="width: 0%;"></div>
                         </div>
-                        <div class="text-[9px] sm:text-[10px] text-zinc-500 font-mono mt-1.5" id="statStorageSub">96 GB Free for User Apps</div>
+                        <div class="text-[9px] sm:text-[10px] text-zinc-500 font-mono mt-1.5 truncate" id="statStorageSub">--</div>
                     </div>
 
                     <!-- Metric 4: Services -->
                     <div class="p-3.5 sm:p-4 rounded-xl bg-white/[0.02] border border-white/5 hover:border-white/10 transition-all">
                         <div class="flex items-center justify-between text-[11px] sm:text-xs text-zinc-400 mb-1.5">
                             <span class="flex items-center gap-1.5"><iconify-icon icon="lucide:activity" class="text-yellow-400"></iconify-icon> Services</span>
-                            <span class="text-yellow-400 font-mono text-[10px]" id="statActiveServices">3 Live</span>
+                            <span class="text-yellow-400 font-mono text-[10px]" id="statActiveServices">0 Live</span>
                         </div>
-                        <div class="text-xl sm:text-2xl font-bold font-manrope text-white"><span id="countRunning">3</span> <span class="text-xs font-normal text-zinc-500 font-mono">Live</span> / <span id="countStopped">0</span> <span class="text-xs font-normal text-zinc-500 font-mono">Idle</span></div>
+                        <div class="text-xl sm:text-2xl font-bold font-manrope text-white"><span id="countRunning">0</span> <span class="text-xs font-normal text-zinc-500 font-mono">Live</span> / <span id="countStopped">0</span> <span class="text-xs font-normal text-zinc-500 font-mono">Down</span></div>
                         <div class="w-full bg-zinc-800/80 h-1.5 rounded-full mt-2.5 overflow-hidden">
-                            <div class="bg-yellow-400 h-full rounded-full transition-all duration-500" style="width: 100%;"></div>
+                            <div id="statServicesBar" class="bg-yellow-400 h-full rounded-full transition-all duration-500" style="width: 0%;"></div>
                         </div>
-                        <div class="text-[9px] sm:text-[10px] text-zinc-500 font-mono mt-1.5">Total Services: <span id="countAll">3</span></div>
+                        <div class="text-[9px] sm:text-[10px] text-zinc-500 font-mono mt-1.5">Total Websites: <span id="countAll">0</span> · Phones Online: <span id="sidePhoneCount">0/0</span></div>
                     </div>
                 </div>
             </div>
 
-            <!-- Two-Column Layout: Live Services + Activity Feed -->
+            <!-- Two-Column Layout: Active Edge Services + Activity Stream -->
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <!-- Left 2 Cols: Running Services Quick View -->
                 <div class="lg:col-span-2 glass-card rounded-2xl p-5 sm:p-6">
                     <div class="flex items-center justify-between pb-4 border-b border-white/5 mb-4">
                         <h3 class="text-base font-bold font-manrope text-white flex items-center gap-2">
                             <iconify-icon icon="lucide:server" class="text-[#ef233c]"></iconify-icon>
-                            Active Edge Services
+                            Deployed Websites & Services
                         </h3>
-                        <a href="javascript:void(0)" onclick="switchView('projects')" class="text-xs font-mono text-[#ef233c] hover:underline">View All Services →</a>
+                        <div class="flex items-center gap-3">
+                            <button type="button" onclick="openNewProjectModal()" class="rd-mini-btn rd-mini-btn-primary">+ Deploy Website</button>
+                            <a href="javascript:void(0)" onclick="switchView('projects')" class="text-xs font-mono text-[#ef233c] hover:underline">Manage All →</a>
+                        </div>
                     </div>
                     <div id="projectsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                         <!-- Populated by app.js -->
@@ -625,13 +673,20 @@
 
                 <!-- Right 1 Col: Audit & Activity Stream -->
                 <div class="glass-card rounded-2xl p-5 sm:p-6">
-                    <div class="flex items-center justify-between pb-4 border-b border-white/5 mb-4">
+                    <div class="flex items-center justify-between pb-4 border-b border-white/5 mb-4 gap-2">
                         <h3 class="text-base font-bold font-manrope text-white flex items-center gap-2">
                             <iconify-icon icon="lucide:clock" class="text-yellow-400"></iconify-icon>
                             Recent Activity
                         </h3>
+                        <select id="activityFilterSelect" onchange="fetchActivity()" class="rd-select !w-auto !py-1 !px-2 text-[11px]">
+                            <option value="ALL">All Events</option>
+                            <option value="DEPLOY">Deploys</option>
+                            <option value="NODE">Phone Nodes</option>
+                            <option value="PROCESS">Process</option>
+                            <option value="TUNNEL">Tunnels</option>
+                        </select>
                     </div>
-                    <div id="dashboardActivityList" class="space-y-3 font-mono text-xs text-zinc-400 max-h-[380px] overflow-y-auto">
+                    <div id="dashboardActivityList" class="space-y-2.5 font-mono text-xs text-zinc-400 max-h-[380px] overflow-y-auto">
                         <!-- Populated by app.js -->
                     </div>
                 </div>
@@ -639,98 +694,395 @@
         </div>
 
         <!-- ============================================================== -->
-        <!-- VIEW 2: PROJECTS & SERVICES (#view-projects) -->
+        <!-- VIEW 2: PHONE NODES (#view-nodes) -->
         <!-- ============================================================== -->
-        <div id="view-projects" class="rd-view space-y-6">
+        <div id="view-nodes" class="rd-view space-y-6">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                    <h2 class="text-2xl font-bold font-manrope text-white">Edge Projects & Microservices</h2>
-                    <p class="text-xs text-zinc-400 font-mono mt-1">Supervised process trees running natively without Docker bloat</p>
+                    <h2 class="text-2xl font-bold font-manrope text-white">Android Phone Servers (Termux)</h2>
+                    <p class="text-xs text-zinc-400 font-mono mt-1">Websites & .env files live directly on your phone; turning off your phone takes them offline immediately</p>
                 </div>
-
-                <!-- Filter Pills -->
-                <div class="flex flex-wrap items-center gap-2" id="projectFilterTabs">
-                    <button class="rd-tab-pill active" data-filter="all">All Services</button>
-                    <button class="rd-tab-pill" data-filter="running">Running</button>
-                    <button class="rd-tab-pill" data-filter="stopped">Stopped</button>
-                    <button class="rd-tab-pill" data-filter="api">APIs</button>
-                    <button class="rd-tab-pill" data-filter="static-site">Static</button>
-                </div>
+                <button type="button" onclick="openConnectPhoneModal()" class="px-5 py-2.5 rounded-xl bg-[#ef233c] hover:bg-[#d90429] text-white text-xs font-bold uppercase tracking-wider shadow-[0_0_20px_rgba(239,35,60,0.4)] shrink-0">+ Pair New Phone</button>
             </div>
 
-            <!-- Full Projects Container -->
-            <div id="projectsGridContainer" class="glass-card rounded-2xl p-5 sm:p-6">
-                <!-- Projects Grid (shared with view-dashboard) -->
-                <div class="text-xs text-zinc-500 font-mono mb-4">Click any service to inspect stdout logs, inject environment secrets, or configure Cloudflare tunnels.</div>
+            <div class="glass-card rounded-2xl p-4 sm:p-5 text-xs font-mono text-zinc-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <strong class="text-white font-manrope">Quick Termux Control:</strong> On your phone open <span class="text-[#ef233c]">http://127.0.0.1:4550</span> for the one-tap mobile kill switch, or run <span class="text-emerald-400">node phonix-agent.js off</span> to shut down your sites cleanly.
+                </div>
+                <button type="button" onclick="switchView('monitoring')" class="rd-mini-btn shrink-0">Hardware Sysfs →</button>
+            </div>
+
+            <div id="phoneNodesGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- Populated by app.js -->
             </div>
         </div>
 
         <!-- ============================================================== -->
-        <!-- VIEW 3: DEPLOYMENTS & RELEASES (#view-deployments) -->
+        <!-- VIEW 3: PROJECTS & SERVICES (#view-projects) -->
         <!-- ============================================================== -->
-        <div id="view-deployments" class="rd-view space-y-6">
+        <div id="view-projects" class="rd-view space-y-6">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                    <h2 class="text-2xl font-bold font-manrope text-white">Deployments & Releases</h2>
-                    <p class="text-xs text-zinc-400 font-mono mt-1">Git commit triggers, build history and lifecycle records</p>
+                    <h2 class="text-2xl font-bold font-manrope text-white">Edge Projects & Websites</h2>
+                    <p class="text-xs text-zinc-400 font-mono mt-1">Git repos, folders, ZIP bundles, .env secrets, shareable links, and snapshots</p>
+                </div>
+
+                <!-- Filter Pills -->
+                <div class="flex flex-wrap items-center gap-2" id="projectFilterTabs">
+                    <button type="button" class="rd-tab-pill active" data-filter="all">All (<span id="sideProjectCount">0</span>)</button>
+                    <button type="button" class="rd-tab-pill" data-filter="running">Live</button>
+                    <button type="button" class="rd-tab-pill" data-filter="stopped">Offline</button>
+                    <button type="button" class="rd-tab-pill" data-filter="api">APIs</button>
+                    <button type="button" class="rd-tab-pill" data-filter="static-site">Static</button>
                 </div>
             </div>
 
+            <div class="glass-card rounded-2xl p-5 sm:p-6 space-y-4">
+                <div class="text-xs text-zinc-500 font-mono">Click any project card to open its full 8-tab console (Deployments, Logs, .env Editor, Phone Files, Domains & PIN, Metrics, Settings).</div>
+                <div id="projectsFullGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                    <!-- Populated by app.js -->
+                </div>
+            </div>
+        </div>
+
+        <!-- ============================================================== -->
+        <!-- VIEW 4: DEDICATED PROJECT DETAIL CONSOLE (#view-project) -->
+        <!-- ============================================================== -->
+        <div id="view-project" class="rd-view space-y-6">
+            <!-- Header Card -->
+            <div class="glass-card rounded-2xl p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div class="space-y-1.5">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="switchView('projects')" class="rd-mini-btn">
+                            <iconify-icon icon="lucide:arrow-left" class="w-3.5 h-3.5"></iconify-icon> Services
+                        </button>
+                        <h2 class="text-xl sm:text-2xl font-bold font-manrope text-white" id="detailProjName">Service Detail</h2>
+                        <span id="detailProjStatusBadge" class="rd-badge rd-badge-neutral">--</span>
+                        <span id="detailProjNodeBadge" class="rd-badge rd-badge-neutral">--</span>
+                    </div>
+                    <div class="text-xs font-mono text-zinc-400" id="detailProjMeta">--</div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2" id="detailProjTopActions"></div>
+            </div>
+
+            <!-- 8 Project Console Sub-Tabs -->
+            <div class="flex flex-wrap items-center gap-2" id="projDetailTabs">
+                <button type="button" class="rd-tab-pill active" data-ptab="overview" onclick="switchProjectTab('overview')">Overview</button>
+                <button type="button" class="rd-tab-pill" data-ptab="deployments" onclick="switchProjectTab('deployments')">Deployments & Rollback</button>
+                <button type="button" class="rd-tab-pill" data-ptab="logs" onclick="switchProjectTab('logs')">Build & Runtime Logs</button>
+                <button type="button" class="rd-tab-pill" data-ptab="env" onclick="switchProjectTab('env')">Environment (.env)</button>
+                <button type="button" class="rd-tab-pill" data-ptab="files" onclick="switchProjectTab('files')">Files & Upload</button>
+                <button type="button" class="rd-tab-pill" data-ptab="domains" onclick="switchProjectTab('domains')">Domains & PIN</button>
+                <button type="button" class="rd-tab-pill" data-ptab="metrics" onclick="switchProjectTab('metrics')">Traffic Metrics</button>
+                <button type="button" class="rd-tab-pill" data-ptab="settings" onclick="switchProjectTab('settings')">Settings</button>
+            </div>
+
+            <!-- Tab 1: Overview -->
+            <div id="projTab-overview" class="proj-tab-panel active space-y-5">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                    <div class="glass-card rounded-2xl p-5 space-y-3 text-xs font-mono">
+                        <h3 class="text-base font-bold font-manrope text-white">Shareable Live Links</h3>
+                        <p class="text-zinc-400">Share this URL with friends. Accessible while the host server/phone is ON, returns 503 Offline when turned off:</p>
+                        <div class="p-3 rounded-xl bg-black/70 border border-white/10 flex items-center justify-between gap-2">
+                            <a id="detailPrimaryUrl" href="#" target="_blank" class="text-[#ff6b81] underline truncate">--</a>
+                            <div class="flex gap-1.5 shrink-0">
+                                <button type="button" onclick="copyText(document.getElementById('detailPrimaryUrl').href)" class="rd-mini-btn">Copy</button>
+                                <a id="detailOpenBtn" href="#" target="_blank" class="rd-mini-btn rd-mini-btn-primary">Open ↗</a>
+                            </div>
+                        </div>
+                        <div class="space-y-1.5 pt-2 text-[11px] text-zinc-400">
+                            <div class="flex justify-between gap-2"><span>Availability:</span><strong id="detailShareState" class="text-white">--</strong></div>
+                            <div class="flex justify-between gap-2"><span>Subdomain Alias:</span><strong id="detailSubdomainUrl" class="text-white truncate">--</strong></div>
+                            <div class="flex justify-between gap-2"><span>Storage Host:</span><strong id="detailHostInfo" class="text-white">--</strong></div>
+                        </div>
+                    </div>
+
+                    <div class="glass-card rounded-2xl p-5 space-y-2.5 text-xs font-mono">
+                        <h3 class="text-base font-bold font-manrope text-white">Runtime Summary</h3>
+                        <div class="flex justify-between py-1.5 border-b border-white/5"><span class="text-zinc-500">Build Command</span><span id="detailBuildCmd" class="text-white">--</span></div>
+                        <div class="flex justify-between py-1.5 border-b border-white/5"><span class="text-zinc-500">Start Command</span><span id="detailStartCmd" class="text-white">--</span></div>
+                        <div class="flex justify-between py-1.5 border-b border-white/5"><span class="text-zinc-500">Root Directory</span><span id="detailRootDir" class="text-white">./</span></div>
+                        <div class="flex justify-between py-1.5 border-b border-white/5"><span class="text-zinc-500">Process / Uptime</span><span id="detailPidUptime" class="text-white">--</span></div>
+                        <div class="flex justify-between py-1.5"><span class="text-zinc-500">Last Deployed</span><span id="detailLastDeploy" class="text-white">--</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 2: Deployments & Snapshots -->
+            <div id="projTab-deployments" class="proj-tab-panel space-y-4">
+                <div class="glass-card rounded-2xl p-5 space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <h3 class="text-base font-bold font-manrope text-white">Deployment History & Instant Rollback</h3>
+                            <p class="text-xs font-mono text-zinc-400">Snapshots of files, commands, and env keys stored for instant recovery.</p>
+                        </div>
+                        <button type="button" onclick="redeployProject(activeProjectId)" class="px-4 py-2 rounded-xl bg-[#ef233c] hover:bg-[#d90429] text-white text-xs font-bold uppercase shrink-0">Trigger Redeploy</button>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full min-w-[600px] text-left border-collapse text-xs font-mono">
+                            <thead>
+                                <tr class="border-b border-white/10 text-zinc-400 uppercase text-[10px]">
+                                    <th class="p-2.5">Version</th>
+                                    <th class="p-2.5">Trigger</th>
+                                    <th class="p-2.5">Commit</th>
+                                    <th class="p-2.5">Status</th>
+                                    <th class="p-2.5">Duration</th>
+                                    <th class="p-2.5">Time</th>
+                                    <th class="p-2.5 text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="detailDeploymentsBody" class="divide-y divide-white/5 text-zinc-300"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 3: Logs -->
+            <div id="projTab-logs" class="proj-tab-panel space-y-4">
+                <div class="glass-card rounded-2xl p-5 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex items-center gap-2">
+                            <button type="button" class="rd-tab-pill active" id="logTypeAll" onclick="setDetailLogType('all')">All Logs</button>
+                            <button type="button" class="rd-tab-pill" id="logTypeBuild" onclick="setDetailLogType('build')">Build</button>
+                            <button type="button" class="rd-tab-pill" id="logTypeRuntime" onclick="setDetailLogType('runtime')">Runtime</button>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <input type="text" id="detailLogFilter" oninput="renderDetailLogs()" placeholder="Filter log lines..." class="rd-input !w-44 !py-1.5">
+                            <button type="button" onclick="loadDetailLogs()" class="rd-mini-btn">Refresh</button>
+                            <button type="button" onclick="clearCurrentProjectLogs()" class="rd-mini-btn" style="color:#ff6b81;">Clear</button>
+                        </div>
+                    </div>
+                    <div id="detailLogsScreen" class="rounded-xl bg-black border border-white/10 p-4 font-mono text-xs text-zinc-300 h-96 overflow-y-auto whitespace-pre-wrap leading-relaxed">Select a deployment or trigger Start to view live build/runtime logs...</div>
+                </div>
+            </div>
+
+            <!-- Tab 4: Environment (.env) -->
+            <div id="projTab-env" class="proj-tab-panel space-y-4">
+                <div class="glass-card rounded-2xl p-5 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h3 class="text-base font-bold font-manrope text-white">Environment Variables (.env)</h3>
+                            <p class="text-xs font-mono text-zinc-400">Synced securely to your phone's project `.env` file and injected into process runtime.</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" class="rd-tab-pill active" id="detailEnvModeRows" onclick="switchDetailEnvMode('rows')">Key-Value</button>
+                            <button type="button" class="rd-tab-pill" id="detailEnvModeRaw" onclick="switchDetailEnvMode('raw')">Raw .env</button>
+                            <label class="rd-mini-btn cursor-pointer">
+                                Import .env <input type="file" accept=".env,.txt,text/plain" hidden onchange="importEnvIntoDetail(this.files[0])">
+                            </label>
+                            <button type="button" onclick="downloadDetailEnv()" class="rd-mini-btn">Download .env</button>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <select id="detailEnvGroupSelect" class="rd-select !w-auto"></select>
+                        <button type="button" onclick="applySelectedEnvGroup()" class="rd-mini-btn">Merge Shared Env Group</button>
+                    </div>
+
+                    <div id="detailEnvRows" class="space-y-2 max-h-72 overflow-y-auto pr-1"></div>
+                    <div id="detailEnvRawWrap" style="display:none;">
+                        <textarea id="detailEnvRawTextarea" rows="10" class="rd-textarea" placeholder="PORT=3000&#10;API_KEY=secret"></textarea>
+                    </div>
+
+                    <div class="flex flex-wrap justify-between items-center pt-3 border-t border-white/10 gap-2">
+                        <button type="button" id="detailBtnAddEnv" onclick="addDetailEnvRow()" class="rd-mini-btn">+ Add Variable</button>
+                        <div class="flex gap-2">
+                            <button type="button" onclick="saveDetailEnv(false)" class="rd-mini-btn">Save Only</button>
+                            <button type="button" onclick="saveDetailEnv(true)" class="px-4 py-2 rounded-xl bg-[#ef233c] hover:bg-[#d90429] text-white text-xs font-bold uppercase">Save & Restart Site</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 5: Files & Re-Upload -->
+            <div id="projTab-files" class="proj-tab-panel space-y-4">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                    <div class="glass-card rounded-2xl p-4 space-y-3">
+                        <div class="flex justify-between items-center">
+                            <h3 class="text-sm font-bold font-manrope text-white">Phone / Project Files</h3>
+                            <button type="button" onclick="loadProjectFiles(detailFilesDir)" class="rd-mini-btn">Refresh</button>
+                        </div>
+                        <div class="text-[11px] font-mono text-zinc-400" id="detailFilesCurDir">/</div>
+                        <div id="detailFileTree" class="space-y-1 max-h-80 overflow-y-auto text-xs font-mono"></div>
+                        <div class="pt-3 border-t border-white/10 space-y-2">
+                            <div class="text-xs font-bold font-manrope text-white">Upload New Folder / Files / ZIP</div>
+                            <div class="flex flex-wrap gap-2">
+                                <label class="rd-mini-btn cursor-pointer">Folder <input type="file" webkitdirectory directory multiple hidden onchange="handleInlineUploadFiles(this.files)"></label>
+                                <label class="rd-mini-btn cursor-pointer">Files / .zip <input type="file" multiple hidden onchange="handleInlineUploadFiles(this.files)"></label>
+                            </div>
+                            <div class="text-[11px] font-mono text-zinc-400" id="inlineUploadSummary">No files queued.</div>
+                            <button type="button" onclick="submitInlineUpload()" class="w-full py-2 rounded-xl bg-[#ef233c] hover:bg-[#d90429] text-white text-xs font-bold uppercase">Upload & Restart Site</button>
+                        </div>
+                    </div>
+
+                    <div class="lg:col-span-2 glass-card rounded-2xl p-4 space-y-3">
+                        <div class="flex flex-wrap justify-between items-center gap-2">
+                            <span class="text-xs font-mono text-zinc-300" id="detailEditingFilePath">Select a file from the left tree</span>
+                            <div class="flex gap-2">
+                                <button type="button" onclick="saveDetailFile(false)" class="rd-mini-btn">Save File</button>
+                                <button type="button" onclick="saveDetailFile(true)" class="rd-mini-btn rd-mini-btn-primary">Save & Restart</button>
+                            </div>
+                        </div>
+                        <textarea id="detailFileEditor" rows="18" class="rd-textarea leading-relaxed" placeholder="Click any source file to inspect or edit it live on your phone..."></textarea>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 6: Domains & PIN -->
+            <div id="projTab-domains" class="proj-tab-panel space-y-4">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                    <div class="glass-card rounded-2xl p-5 space-y-3 text-xs font-mono">
+                        <h3 class="text-base font-bold font-manrope text-white">Share Access Password / PIN</h3>
+                        <p class="text-zinc-400">Require visitors opening your friend-share link to enter this PIN first (leave blank for public access).</p>
+                        <div class="flex gap-2">
+                            <input type="text" id="cfgSharePin" placeholder="Optional PIN (e.g. 4829)" class="rd-input">
+                            <button type="button" onclick="saveProjectPin()" class="px-4 py-2 rounded-xl bg-[#ef233c] hover:bg-[#d90429] text-white font-bold uppercase shrink-0">Save PIN</button>
+                        </div>
+                    </div>
+                    <div class="glass-card rounded-2xl p-5 space-y-3 text-xs font-mono">
+                        <h3 class="text-base font-bold font-manrope text-white">Custom Domain Routes</h3>
+                        <div class="flex gap-2">
+                            <input type="text" id="detailNewDomainInput" placeholder="myapp.myserver.dev" class="rd-input">
+                            <button type="button" onclick="addDetailDomain()" class="px-4 py-2 rounded-xl bg-[#ef233c] hover:bg-[#d90429] text-white font-bold uppercase shrink-0">Add</button>
+                        </div>
+                        <div id="detailDomainsList" class="space-y-2"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 7: Traffic Metrics -->
+            <div id="projTab-metrics" class="proj-tab-panel space-y-4">
+                <div class="rd-metrics-grid-4">
+                    <div class="glass-card rounded-2xl p-4"><div class="text-xs font-mono text-zinc-400">Total Requests</div><div class="text-2xl font-bold font-manrope text-white mt-1" id="metTotalReqs">0</div></div>
+                    <div class="glass-card rounded-2xl p-4"><div class="text-xs font-mono text-zinc-400">2xx Responses</div><div class="text-2xl font-bold font-manrope text-emerald-400 mt-1" id="met2xx">0</div></div>
+                    <div class="glass-card rounded-2xl p-4"><div class="text-xs font-mono text-zinc-400">4xx / 5xx Errors</div><div class="text-2xl font-bold font-manrope text-[#ff6b81] mt-1" id="metErrors">0</div></div>
+                    <div class="glass-card rounded-2xl p-4"><div class="text-xs font-mono text-zinc-400">Avg Proxy Latency</div><div class="text-2xl font-bold font-manrope text-white mt-1" id="metLatency">0 ms</div></div>
+                </div>
+            </div>
+
+            <!-- Tab 8: Settings -->
+            <div id="projTab-settings" class="proj-tab-panel space-y-5">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                    <div class="glass-card rounded-2xl p-5 space-y-3 text-xs font-mono">
+                        <h3 class="text-base font-bold font-manrope text-white">Build, Branch & Run Configuration</h3>
+                        <div><label class="text-zinc-400 block mb-1">Git URL</label><input type="text" id="cfgGitUrl" class="rd-input"></div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div><label class="text-zinc-400 block mb-1">Branch</label><input type="text" id="cfgBranch" class="rd-input"></div>
+                            <div><label class="text-zinc-400 block mb-1">Root Directory</label><input type="text" id="cfgRootDir" placeholder="./" class="rd-input"></div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div><label class="text-zinc-400 block mb-1">Health Check Path</label><input type="text" id="cfgHealthPath" placeholder="/" class="rd-input"></div>
+                            <div><label class="text-zinc-400 block mb-1">Build Command</label><input type="text" id="cfgBuildCmd" class="rd-input"></div>
+                        </div>
+                        <div><label class="text-zinc-400 block mb-1">Start Command</label><input type="text" id="cfgStartCmd" class="rd-input"></div>
+                        <button type="button" onclick="saveProjectBuildConfig()" class="px-4 py-2 rounded-xl bg-[#ef233c] hover:bg-[#d90429] text-white font-bold uppercase">Save Build Config</button>
+                    </div>
+
+                    <div class="glass-card rounded-2xl p-5 space-y-4 text-xs font-mono">
+                        <h3 class="text-base font-bold font-manrope text-white">Lifecycle & Danger Zone</h3>
+                        <div><label class="text-zinc-400 block mb-1">Service Name</label><input type="text" id="cfgProjectName" class="rd-input"></div>
+                        <label class="flex items-center gap-2.5 text-zinc-200 cursor-pointer"><input type="checkbox" id="cfgAutoResume" class="accent-[#ef233c]"> Auto-start site when phone reconnects</label>
+                        <label class="flex items-center gap-2.5 text-zinc-200 cursor-pointer"><input type="checkbox" id="cfgAutoRestart" class="accent-[#ef233c]"> Auto-restart if site process crashes</label>
+                        <button type="button" onclick="saveProjectSettings()" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-white font-bold uppercase">Save Options</button>
+                        <div class="pt-4 border-t border-white/10 flex justify-between items-center gap-2">
+                            <span class="text-[#ff6b81]">Delete project & stop server permanently</span>
+                            <button type="button" onclick="deleteCurrentDetailProject()" class="px-4 py-2 rounded-xl bg-red-600/20 border border-[#ef233c] text-[#ff6b81] font-bold uppercase">Delete Service</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ============================================================== -->
+        <!-- VIEW 5: DEPLOYMENTS & RELEASES (#view-deployments) -->
+        <!-- ============================================================== -->
+        <div id="view-deployments" class="rd-view space-y-6">
+            <div>
+                <h2 class="text-2xl font-bold font-manrope text-white">Deployments & Releases</h2>
+                <p class="text-xs text-zinc-400 font-mono mt-1">Global release log across your connected phone servers and local host</p>
+            </div>
+
             <div class="glass-card rounded-2xl p-5 sm:p-6 overflow-hidden">
-                <div class="overflow-x-auto -mx-2 px-2">
-                    <table class="w-full min-w-[550px] text-left border-collapse text-xs font-mono">
+                <div class="overflow-x-auto">
+                    <table class="w-full min-w-[600px] text-left border-collapse text-xs font-mono">
                         <thead>
                             <tr class="border-b border-white/10 text-zinc-400 uppercase tracking-wider text-[11px]">
+                                <th class="p-3">Version</th>
                                 <th class="p-3">Service</th>
                                 <th class="p-3">Commit / Ref</th>
-                                <th class="p-3">Trigger</th>
                                 <th class="p-3">Status</th>
                                 <th class="p-3">Duration</th>
                                 <th class="p-3">Timestamp</th>
+                                <th class="p-3 text-right">Action</th>
                             </tr>
                         </thead>
-                        <tbody id="deploymentsTableBody" class="divide-y divide-white/5 text-zinc-300">
-                            <!-- Populated by app.js -->
-                        </tbody>
+                        <tbody id="deploymentsTableBody" class="divide-y divide-white/5 text-zinc-300"></tbody>
                     </table>
                 </div>
             </div>
         </div>
 
         <!-- ============================================================== -->
-        <!-- VIEW 4: NETWORKING & TUNNELS (#view-networking) -->
+        <!-- VIEW 6: SHARED ENV GROUPS (#view-envgroups) -->
+        <!-- ============================================================== -->
+        <div id="view-envgroups" class="rd-view space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-2xl font-bold font-manrope text-white">Shared Environment Groups (.env)</h2>
+                    <p class="text-xs text-zinc-400 font-mono mt-1">Create reusable secret bundles (DB URLs, Stripe keys, JWT secrets) and inject them into any phone service</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div class="glass-card rounded-2xl p-5 space-y-3 text-xs font-mono">
+                    <h3 class="text-base font-bold font-manrope text-white">Create Env Group</h3>
+                    <div>
+                        <label class="text-zinc-400 block mb-1">Group Name</label>
+                        <input type="text" id="newEnvGroupName" placeholder="production-secrets" class="rd-input">
+                    </div>
+                    <div>
+                        <label class="text-zinc-400 block mb-1">KEY=VALUE pairs (.env)</label>
+                        <textarea id="newEnvGroupText" rows="6" placeholder="DATABASE_URL=postgres://...&#10;JWT_SECRET=supersecret" class="rd-textarea"></textarea>
+                    </div>
+                    <button type="button" onclick="createEnvGroup()" class="w-full py-2.5 rounded-xl bg-[#ef233c] hover:bg-[#d90429] text-white font-bold uppercase">Save Env Group</button>
+                </div>
+
+                <div class="lg:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4" id="envGroupsList"></div>
+            </div>
+        </div>
+
+        <!-- ============================================================== -->
+        <!-- VIEW 7: NETWORKING & TUNNELS (#view-networking) -->
         <!-- ============================================================== -->
         <div id="view-networking" class="rd-view space-y-6">
             <div>
                 <h2 class="text-2xl font-bold font-manrope text-white">Cloudflare Tunnels, Domains & Ports</h2>
-                <p class="text-xs text-zinc-400 font-mono mt-1">Zero-Trust edge tunnels exposing local phone ports to global HTTPS</p>
+                <p class="text-xs text-zinc-400 font-mono mt-1">Zero-Trust edge tunnels exposing phone-hosted sites to public HTTPS links</p>
             </div>
 
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <!-- Left 2 Cols: Tunnels & Active Domains -->
                 <div class="lg:col-span-2 space-y-6">
                     <div class="glass-card rounded-2xl p-5 sm:p-6">
-                        <div class="flex items-center justify-between pb-4 border-b border-white/5 mb-4">
+                        <div class="flex items-center justify-between pb-4 border-b border-white/5 mb-4 gap-2">
                             <h3 class="text-base font-bold font-manrope text-white flex items-center gap-2">
                                 <iconify-icon icon="lucide:globe" class="text-[#ef233c]"></iconify-icon>
                                 Cloudflare Tunnel Connection
                             </h3>
-                            <span class="text-xs font-mono px-2 py-0.5 rounded bg-white/5 border border-white/10 text-zinc-400" id="netTunnelBadge">INACTIVE</span>
+                            <span class="rd-badge rd-badge-neutral" id="netTunnelBadge">INACTIVE</span>
                         </div>
                         <div class="space-y-4">
-                            <div class="flex items-center gap-2">
+                            <div class="flex flex-wrap items-center gap-2">
                                 <button type="button" class="rd-tab-pill active" id="btnTunnelQuickMode">Quick Ephemeral Mode</button>
                                 <button type="button" class="rd-tab-pill" id="btnTunnelTokenMode">Named Zero-Trust Token</button>
                             </div>
                             <div id="tunnelTokenInputWrap" style="display: none;">
                                 <label class="text-xs font-mono text-zinc-400 block mb-1">Cloudflare Tunnel Secret Token</label>
-                                <input type="text" id="tunnelTokenInput" placeholder="eyJhIjoi..." class="w-full bg-black/60 border border-white/10 rounded-xl px-4 py-2 text-xs text-white font-mono focus:border-[#ef233c] outline-none">
+                                <input type="text" id="tunnelTokenInput" placeholder="eyJhIjoi..." class="rd-input">
                             </div>
-                            <button id="btnStartTunnelNet" class="px-5 py-2.5 rounded-xl bg-[#ef233c] hover:bg-[#d90429] text-white text-xs font-bold uppercase tracking-wider transition-colors">Start Global Tunnel →</button>
+                            <button type="button" id="btnStartTunnelNet" class="px-5 py-2.5 rounded-xl bg-[#ef233c] hover:bg-[#d90429] text-white text-xs font-bold uppercase tracking-wider transition-colors">Start Cloudflare Tunnel</button>
                         </div>
                     </div>
 
-                    <!-- Custom Domains Table -->
                     <div class="glass-card rounded-2xl p-5 sm:p-6">
                         <h3 class="text-base font-bold font-manrope text-white mb-4">Configured Domains</h3>
                         <div class="overflow-x-auto">
@@ -741,37 +1093,31 @@
                                         <th class="p-2.5">Target Service</th>
                                         <th class="p-2.5">Port</th>
                                         <th class="p-2.5">Status</th>
+                                        <th class="p-2.5 text-right">Action</th>
                                     </tr>
                                 </thead>
-                                <tbody id="domainsTableBody" class="divide-y divide-white/5 text-zinc-300">
-                                    <!-- Populated by app.js -->
-                                </tbody>
+                                <tbody id="domainsTableBody" class="divide-y divide-white/5 text-zinc-300"></tbody>
                             </table>
                         </div>
                     </div>
                 </div>
 
-                <!-- Right 1 Col: Add Domain & Ports -->
                 <div class="space-y-6">
-                    <!-- Add Custom Domain Card -->
                     <div class="glass-card rounded-2xl p-5 sm:p-6">
                         <h3 class="text-base font-bold font-manrope text-white mb-4">Route Custom Domain</h3>
                         <form id="addDomainForm" class="space-y-3">
                             <div>
                                 <label class="text-xs font-mono text-zinc-400 block mb-1">Domain Name</label>
-                                <input type="text" id="newDomainName" placeholder="api.myserver.dev" required class="w-full bg-black/60 border border-white/10 rounded-xl px-3 py-2 text-xs text-white font-mono focus:border-[#ef233c] outline-none">
+                                <input type="text" id="newDomainName" placeholder="api.myserver.dev" required class="rd-input">
                             </div>
                             <div>
                                 <label class="text-xs font-mono text-zinc-400 block mb-1">Route to Service</label>
-                                <select id="newDomainService" class="w-full bg-zinc-900 border border-white/10 rounded-xl px-3 py-2 text-xs text-white font-mono focus:border-[#ef233c] outline-none">
-                                    <!-- Populated by app.js -->
-                                </select>
+                                <select id="newDomainService" class="rd-select"></select>
                             </div>
                             <button type="submit" class="w-full py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white text-xs font-bold uppercase tracking-wider transition-colors">Add Domain Route</button>
                         </form>
                     </div>
 
-                    <!-- Open Ports Card -->
                     <div class="glass-card rounded-2xl p-5 sm:p-6">
                         <h3 class="text-base font-bold font-manrope text-white mb-4">Allocated Local Ports</h3>
                         <div class="overflow-x-auto">
@@ -781,11 +1127,10 @@
                                         <th class="p-2">Port</th>
                                         <th class="p-2">Service</th>
                                         <th class="p-2">State</th>
+                                        <th class="p-2">URL</th>
                                     </tr>
                                 </thead>
-                                <tbody id="portsTableBody" class="divide-y divide-white/5 text-zinc-300">
-                                    <!-- Populated by app.js -->
-                                </tbody>
+                                <tbody id="portsTableBody" class="divide-y divide-white/5 text-zinc-300"></tbody>
                             </table>
                         </div>
                     </div>
@@ -794,156 +1139,171 @@
         </div>
 
         <!-- ============================================================== -->
-        <!-- VIEW 5: MONITORING & HARDWARE DIAGNOSTICS (#view-monitoring) -->
+        <!-- VIEW 8: HARDWARE DIAGNOSTICS (#view-monitoring) -->
         <!-- ============================================================== -->
         <div id="view-monitoring" class="rd-view space-y-6">
-            <div>
-                <h2 class="text-2xl font-bold font-manrope text-white">Hardware Diagnostics & Live Terminal</h2>
-                <p class="text-xs text-zinc-400 font-mono mt-1">Direct Linux sysfs battery voltage, thermal probes, and real-time process monitoring</p>
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-2xl font-bold font-manrope text-white">Hardware Diagnostics & Live Processes</h2>
+                    <p class="text-xs text-zinc-400 font-mono mt-1">Linux sysfs battery voltage, thermal probes, and active phone/local processes</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" class="rd-tab-pill active" onclick="switchView('monitoring')">Hardware Sysfs</button>
+                    <button type="button" class="rd-tab-pill" onclick="switchView('devtools')">Remote Shell</button>
+                    <button type="button" class="rd-tab-pill" onclick="switchView('infrastructure')">Power & WakeLock</button>
+                </div>
             </div>
 
-            <!-- Sysfs Hardware Diagnostics Grid -->
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            <div class="rd-metrics-grid-4">
                 <div class="glass-card rounded-2xl p-4">
                     <span class="text-xs font-mono text-zinc-500 uppercase">Battery State</span>
-                    <div class="text-xl font-bold font-manrope text-white mt-1" id="monBatteryStatus">Smart Trickle</div>
-                    <div class="text-[10px] text-emerald-400 font-mono mt-0.5">80% Protection Cap</div>
+                    <div class="text-xl font-bold font-manrope text-white mt-1" id="monBatteryStatus">--</div>
+                    <div class="text-[10px] text-emerald-400 font-mono mt-0.5">Trickle Guard</div>
                 </div>
                 <div class="glass-card rounded-2xl p-4">
                     <span class="text-xs font-mono text-zinc-500 uppercase">Capacity Level</span>
-                    <div class="text-xl font-bold font-manrope text-white mt-1" id="monBatteryPct">88%</div>
+                    <div class="text-xl font-bold font-manrope text-white mt-1" id="monBatteryPct">--%</div>
                     <div class="text-[10px] text-zinc-500 font-mono mt-0.5">Health: GOOD</div>
                 </div>
                 <div class="glass-card rounded-2xl p-4">
                     <span class="text-xs font-mono text-zinc-500 uppercase">Core Temperature</span>
-                    <div class="text-xl font-bold font-manrope text-white mt-1" id="monBatteryTemp">32.4°C</div>
-                    <div class="text-[10px] text-[#ef233c] font-mono mt-0.5">Throttle at 42.0°C</div>
+                    <div class="text-xl font-bold font-manrope text-white mt-1" id="monBatteryTemp">--°C</div>
+                    <div class="text-[10px] text-[#ff6b81] font-mono mt-0.5">Auto-sleep threshold configurable</div>
                 </div>
                 <div class="glass-card rounded-2xl p-4">
                     <span class="text-xs font-mono text-zinc-500 uppercase">Battery Voltage</span>
-                    <div class="text-xl font-bold font-manrope text-white mt-1" id="monBatteryVolt">4.18 V</div>
-                    <div class="text-[10px] text-zinc-500 font-mono mt-0.5">Nominal 4.2V</div>
+                    <div class="text-xl font-bold font-manrope text-white mt-1" id="monBatteryVolt">-- V</div>
+                    <div class="text-[10px] text-zinc-500 font-mono mt-0.5" id="monNodeLabel">Host Hardware</div>
                 </div>
             </div>
 
-            <!-- Interactive Terminal stdout / stderr Stream (Styled Matching Main Page Quickstart) -->
-            <div class="rounded-2xl border border-white/10 bg-zinc-950/90 shadow-2xl backdrop-blur-xl overflow-hidden font-mono text-xs">
+            <div class="rounded-2xl border border-white/10 bg-zinc-950/90 shadow-2xl overflow-hidden font-mono text-xs">
                 <div class="flex items-center justify-between px-4 py-3 bg-zinc-900/80 border-b border-white/5">
                     <div class="flex items-center gap-2">
                         <div class="w-2.5 h-2.5 rounded-full bg-red-500/80"></div>
                         <div class="w-2.5 h-2.5 rounded-full bg-yellow-500/80"></div>
                         <div class="w-2.5 h-2.5 rounded-full bg-green-500/80"></div>
-                        <span class="text-xs text-zinc-400 ml-2">daemon@termux: stdout/stderr stream</span>
+                        <span class="text-xs text-zinc-400 ml-2">daemon@termux: system & service event feed</span>
                     </div>
-                    <span class="text-[10px] text-zinc-500" id="termExecDuration">Live WebSocket Feed</span>
+                    <button type="button" onclick="fetchMonitoring()" class="rd-mini-btn">Refresh</button>
                 </div>
-                <div id="terminalOutput" class="p-4 sm:p-6 space-y-2 text-zinc-300 h-80 overflow-y-auto leading-relaxed">
-                    <!-- Populated by app.js -->
+                <div id="terminalOutput" class="p-4 sm:p-5 space-y-1.5 text-zinc-300 h-60 overflow-y-auto leading-relaxed">
+                    <div class="text-zinc-500">Connecting to live cluster telemetry...</div>
                 </div>
             </div>
 
-            <!-- Processes Table -->
             <div class="glass-card rounded-2xl p-5 sm:p-6">
                 <h3 class="text-base font-bold font-manrope text-white mb-4">Supervised Operating System Processes</h3>
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left border-collapse text-xs font-mono">
+                    <table class="w-full min-w-[550px] text-left border-collapse text-xs font-mono">
                         <thead>
                             <tr class="border-b border-white/10 text-zinc-400 uppercase text-[10px]">
                                 <th class="p-2.5">PID</th>
                                 <th class="p-2.5">Service Name</th>
-                                <th class="p-2.5">Command</th>
-                                <th class="p-2.5">Memory (RSS)</th>
-                                <th class="p-2.5">CPU %</th>
+                                <th class="p-2.5">Host Node</th>
+                                <th class="p-2.5">Port</th>
                                 <th class="p-2.5">Uptime</th>
+                                <th class="p-2.5">Status</th>
                             </tr>
                         </thead>
-                        <tbody id="processesTableBody" class="divide-y divide-white/5 text-zinc-300">
-                            <!-- Populated by app.js -->
-                        </tbody>
+                        <tbody id="processesTableBody" class="divide-y divide-white/5 text-zinc-300"></tbody>
                     </table>
                 </div>
             </div>
         </div>
 
         <!-- ============================================================== -->
-        <!-- VIEW 6: DEVELOPER TOOLS & CONSOLE (#view-devtools) -->
+        <!-- VIEW 9: DEVELOPER CONSOLE & SHELL (#view-devtools) -->
         <!-- ============================================================== -->
         <div id="view-devtools" class="rd-view space-y-6">
-            <div>
-                <h2 class="text-2xl font-bold font-manrope text-white">Developer Interactive Console</h2>
-                <p class="text-xs text-zinc-400 font-mono mt-1">Execute safe edge scripts, inspect webhooks and trigger manual lifecycle events</p>
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-2xl font-bold font-manrope text-white">Remote Termux Shell & Developer Console</h2>
+                    <p class="text-xs text-zinc-400 font-mono mt-1">Run remote shell commands on your Android phone, inspect webhooks, and trigger events</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" class="rd-tab-pill active" onclick="switchView('devtools')">Remote Shell</button>
+                    <button type="button" class="rd-tab-pill" onclick="switchView('monitoring')">Hardware Sysfs</button>
+                    <button type="button" class="rd-tab-pill" onclick="switchView('infrastructure')">Power & WakeLock</button>
+                    <button type="button" class="rd-tab-pill" onclick="switchView('activity')">Activity Audit</button>
+                </div>
             </div>
 
-            <div class="rounded-2xl border border-white/10 bg-zinc-950/90 p-4 font-mono text-xs">
-                <div id="devTerminalOutput" class="h-64 overflow-y-auto text-zinc-300 space-y-1 mb-3">
-                    <div class="text-zinc-500">PhonixPaaS Interactive Command Prompt ready. Type "help" for commands.</div>
+            <div class="rounded-2xl border border-white/10 bg-zinc-950/90 p-4 font-mono text-xs space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-white/5">
+                    <div class="flex items-center gap-2">
+                        <span class="text-zinc-400">Target Node:</span>
+                        <select id="terminalNodeSelect" class="rd-select !w-auto !py-1.5"></select>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" onclick="runPresetCommand('node -v')" class="rd-mini-btn">node -v</button>
+                        <button type="button" onclick="runPresetCommand('ls -la')" class="rd-mini-btn">ls -la</button>
+                        <button type="button" onclick="runPresetCommand('uname -a')" class="rd-mini-btn">uname -a</button>
+                        <button type="button" onclick="runPresetCommand('ps')" class="rd-mini-btn">ps</button>
+                        <span class="text-[11px] text-zinc-500 ml-2" id="termExecDuration">Ready</span>
+                    </div>
+                </div>
+                <div id="devTerminalOutput" class="h-64 overflow-y-auto text-zinc-300 space-y-1 whitespace-pre-wrap">
+                    <div class="text-zinc-500">PhonixPaaS Remote Termux Console ready. Run safe shell commands on your connected phone or host.</div>
                 </div>
                 <form id="devTerminalForm" class="flex items-center gap-2 border-t border-white/10 pt-3">
                     <span class="text-[#ef233c] font-bold">$</span>
-                    <input type="text" id="devTerminalInput" placeholder="status, ps, ping, clear..." class="flex-1 bg-transparent text-white outline-none">
+                    <input type="text" id="devTerminalInput" placeholder="ls -la, node -v, pwd, df -h..." class="flex-1 bg-transparent text-white outline-none">
                     <button type="submit" class="px-4 py-1.5 rounded-lg bg-[#ef233c] hover:bg-[#d90429] text-white font-bold text-xs">Run</button>
                 </form>
             </div>
 
             <div class="glass-card rounded-2xl p-5 sm:p-6">
-                <h3 class="text-base font-bold font-manrope text-white mb-4">Webhook Deliveries</h3>
+                <h3 class="text-base font-bold font-manrope text-white mb-4">Git Auto-Deploy Webhooks</h3>
                 <div class="overflow-x-auto">
                     <table class="w-full text-left border-collapse text-xs font-mono">
                         <thead>
                             <tr class="border-b border-white/10 text-zinc-400 uppercase text-[10px]">
-                                <th class="p-2.5">Event</th>
-                                <th class="p-2.5">Source</th>
-                                <th class="p-2.5">Status</th>
-                                <th class="p-2.5">Time</th>
+                                <th class="p-2.5">Project</th>
+                                <th class="p-2.5">Webhook URL</th>
+                                <th class="p-2.5 text-right">Actions</th>
                             </tr>
                         </thead>
-                        <tbody id="webhooksTableBody" class="divide-y divide-white/5 text-zinc-300">
-                            <!-- Populated by app.js -->
-                        </tbody>
+                        <tbody id="webhooksTableBody" class="divide-y divide-white/5 text-zinc-300"></tbody>
                     </table>
                 </div>
             </div>
         </div>
 
         <!-- ============================================================== -->
-        <!-- VIEW 7: INFRASTRUCTURE & POWER (#view-infrastructure) -->
+        <!-- VIEW 10: INFRASTRUCTURE & POWER (#view-infrastructure) -->
         <!-- ============================================================== -->
         <div id="view-infrastructure" class="rd-view space-y-6">
-            <div>
-                <h2 class="text-2xl font-bold font-manrope text-white">Hardware Specifications & Power WakeLock</h2>
-                <p class="text-xs text-zinc-400 font-mono mt-1">Host Android device system specifications and battery optimization controls</p>
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-2xl font-bold font-manrope text-white">Hardware Specifications & Power WakeLock</h2>
+                    <p class="text-xs text-zinc-400 font-mono mt-1">Host Android device system specifications and battery optimization controls</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" class="rd-tab-pill" onclick="switchView('monitoring')">Hardware Sysfs</button>
+                    <button type="button" class="rd-tab-pill active" onclick="switchView('infrastructure')">Power & WakeLock</button>
+                    <button type="button" class="rd-tab-pill" onclick="switchView('devtools')">Remote Shell</button>
+                </div>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div class="glass-card rounded-2xl p-5 sm:p-6 space-y-3 font-mono text-xs">
-                    <h3 class="text-base font-bold font-manrope text-white mb-3">Android Device Profile</h3>
-                    <div class="flex justify-between py-2 border-b border-white/5">
-                        <span class="text-zinc-500">Host Hardware:</span>
-                        <span class="text-white font-semibold" id="infraNode">Qualcomm Snapdragon 865</span>
-                    </div>
-                    <div class="flex justify-between py-2 border-b border-white/5">
-                        <span class="text-zinc-500">CPU Architecture:</span>
-                        <span class="text-white" id="infraArch">aarch64 (ARM64)</span>
-                    </div>
-                    <div class="flex justify-between py-2 border-b border-white/5">
-                        <span class="text-zinc-500">Operating System:</span>
-                        <span class="text-white" id="infraOs">Android 12 (Linux 4.19.157)</span>
-                    </div>
-                    <div class="flex justify-between py-2">
-                        <span class="text-zinc-500">CPU Cores:</span>
-                        <span class="text-emerald-400" id="infraCpu">8 Cores (1x 2.84GHz, 3x 2.42GHz, 4x 1.80GHz)</span>
-                    </div>
+                    <h3 class="text-base font-bold font-manrope text-white mb-3">Active Node Hardware Profile</h3>
+                    <div class="flex justify-between py-2 border-b border-white/5"><span class="text-zinc-500">Host Node / CPU:</span><span class="text-white font-semibold" id="infraNode">--</span></div>
+                    <div class="flex justify-between py-2 border-b border-white/5"><span class="text-zinc-500">Architecture:</span><span class="text-white" id="infraArch">--</span></div>
+                    <div class="flex justify-between py-2 border-b border-white/5"><span class="text-zinc-500">Operating System:</span><span class="text-white" id="infraOs">--</span></div>
+                    <div class="flex justify-between py-2"><span class="text-zinc-500">CPU Cores:</span><span class="text-emerald-400" id="infraCpu">--</span></div>
                 </div>
 
                 <div class="glass-card rounded-2xl p-5 sm:p-6 space-y-4">
-                    <h3 class="text-base font-bold font-manrope text-white">Power Management & Sleep</h3>
+                    <h3 class="text-base font-bold font-manrope text-white">Power Management & WakeLock</h3>
                     <p class="text-xs text-zinc-400 leading-relaxed font-mono">
-                        Android aggressive Doze mode throttles CPU execution when screen is locked. PhonixPaaS utilizes a non-intrusive partial WakeLock daemon.
+                        Android Doze mode can throttle background processes when the screen is off. Enable Termux WakeLock to keep hosted websites responsive 24/7 while the phone agent is active.
                     </p>
                     <div class="flex items-center justify-between p-3 rounded-xl bg-white/5 border border-white/10">
                         <div>
                             <div class="text-xs font-bold text-white font-manrope">CPU WakeLock Active</div>
-                            <div class="text-[10px] text-zinc-500 font-mono" id="infraWakeLockText">Keep phone CPU awake 24/7 without screen on</div>
+                            <div class="text-[10px] text-zinc-500 font-mono" id="infraWakeLockText">Keep phone CPU awake while websites are live</div>
                         </div>
                         <input type="checkbox" id="infraWakeLockToggle" checked class="w-4 h-4 accent-[#ef233c]">
                     </div>
@@ -952,56 +1312,77 @@
         </div>
 
         <!-- ============================================================== -->
-        <!-- VIEW 8: INTEGRATIONS (#view-integrations) -->
+        <!-- VIEW 11: ACTIVITY AUDIT (#view-activity) -->
         <!-- ============================================================== -->
-        <div id="view-integrations" class="rd-view space-y-6">
-            <div>
-                <h2 class="text-2xl font-bold font-manrope text-white">Platform Integrations</h2>
-                <p class="text-xs text-zinc-400 font-mono mt-1">Connect GitHub auto-deployment hooks, Cloudflare DNS, and PostgreSQL</p>
+        <div id="view-activity" class="rd-view space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-2xl font-bold font-manrope text-white">Cluster Activity & Audit Log</h2>
+                    <p class="text-xs text-zinc-400 font-mono mt-1">Phone connections, deployments, sleep events, and domain updates</p>
+                </div>
+                <button type="button" onclick="fetchActivity()" class="rd-mini-btn">Refresh Events</button>
             </div>
-
-            <div class="glass-card rounded-2xl p-5 sm:p-6 max-w-xl">
-                <h3 class="text-base font-bold font-manrope text-white mb-2">Cloudflare Zero-Trust Integration</h3>
-                <p class="text-xs text-zinc-400 font-mono mb-4">Paste your Cloudflare Tunnel Token below to route persistent domains through your Cloudflare account:</p>
-                <input type="password" id="integCloudflareToken" placeholder="Paste Cloudflare Tunnel Token..." class="w-full bg-black/60 border border-white/10 rounded-xl px-4 py-2.5 text-xs text-white font-mono focus:border-[#ef233c] outline-none mb-3">
-                <button type="button" class="px-5 py-2 rounded-xl bg-[#ef233c] hover:bg-[#d90429] text-white text-xs font-bold uppercase tracking-wider transition-colors">Save Token</button>
+            <div class="glass-card rounded-2xl p-5 sm:p-6">
+                <div id="activityFullList" class="space-y-2.5 font-mono text-xs text-zinc-400 max-h-[540px] overflow-y-auto"></div>
             </div>
         </div>
 
         <!-- ============================================================== -->
-        <!-- VIEW 9: SETTINGS & BACKUP (#view-settings) -->
+        <!-- VIEW 12: SETTINGS & BACKUP (#view-settings) -->
         <!-- ============================================================== -->
         <div id="view-settings" class="rd-view space-y-6">
             <div>
-                <h2 class="text-2xl font-bold font-manrope text-white">Platform Settings & Backups</h2>
-                <p class="text-xs text-zinc-400 font-mono mt-1">Manage workspace cluster metadata, API credentials and disaster recovery</p>
+                <h2 class="text-2xl font-bold font-manrope text-white">Platform Settings, Security & Backup</h2>
+                <p class="text-xs text-zinc-400 font-mono mt-1">Manage workspace metadata, Battery/Thermal Guardian caps, account password, and backups</p>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div class="glass-card rounded-2xl p-5 sm:p-6 space-y-4 font-mono text-xs">
-                    <h3 class="text-base font-bold font-manrope text-white mb-2">Cluster Metadata</h3>
+                    <h3 class="text-base font-bold font-manrope text-white mb-2">Cluster & Battery Guardian</h3>
                     <div>
                         <label class="text-zinc-500 block mb-1">Workspace Cluster Name</label>
-                        <input type="text" id="setWorkspaceName" value="Termux Node #1" class="w-full bg-black/60 border border-white/10 rounded-xl px-3 py-2 text-white outline-none focus:border-[#ef233c]">
+                        <input type="text" id="setWorkspaceName" value="My Workspace" class="rd-input">
                     </div>
-                    <div>
-                        <label class="text-zinc-500 block mb-1">Dashboard HTTP Port</label>
-                        <input type="number" id="setDashboardPort" value="4000" class="w-full bg-black/60 border border-white/10 rounded-xl px-3 py-2 text-white outline-none focus:border-[#ef233c]">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="text-zinc-500 block mb-1">Auto-Sleep Battery (%)</label>
+                            <input type="number" id="setAutoSleepBattery" value="20" min="5" max="90" class="rd-input">
+                        </div>
+                        <div>
+                            <label class="text-zinc-500 block mb-1">Thermal Cap (°C)</label>
+                            <input type="number" id="setAutoSleepTemp" value="43" min="35" max="60" class="rd-input">
+                        </div>
                     </div>
                     <div>
                         <label class="text-zinc-500 block mb-1">Admin API Secret Key</label>
-                        <input type="password" id="setAdminApiKey" value="phonix_live_sec_key_2026" class="w-full bg-black/60 border border-white/10 rounded-xl px-3 py-2 text-white outline-none focus:border-[#ef233c]">
+                        <input type="password" id="setAdminApiKey" class="rd-input" placeholder="phonix_live_...">
                     </div>
-                    <button type="button" class="px-5 py-2.5 rounded-xl bg-[#ef233c] hover:bg-[#d90429] text-white font-bold uppercase tracking-wider text-xs">Save Settings</button>
+                    <button type="button" id="btnSaveAllSettings" class="px-5 py-2.5 rounded-xl bg-[#ef233c] hover:bg-[#d90429] text-white font-bold uppercase tracking-wider text-xs">Save Settings</button>
                 </div>
 
-                <div class="glass-card rounded-2xl p-5 sm:p-6 space-y-4 font-mono text-xs">
-                    <h3 class="text-base font-bold font-manrope text-white mb-2">Disaster Recovery & Export</h3>
-                    <p class="text-zinc-400">Download a full JSON archive of your hosted projects, environment variables, and tunnel definitions:</p>
-                    <a href="/api/backup/export" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white font-bold uppercase tracking-wider text-xs transition-colors">
-                        <iconify-icon icon="lucide:download" class="w-4 h-4 text-[#ef233c]"></iconify-icon>
-                        Export Cluster Backup (JSON)
-                    </a>
+                <div class="space-y-6">
+                    <div class="glass-card rounded-2xl p-5 sm:p-6 space-y-3 font-mono text-xs">
+                        <h3 class="text-base font-bold font-manrope text-white">Change Console Password</h3>
+                        <div><label class="text-zinc-500 block mb-1">Current Password</label><input type="password" id="curPasswordInput" class="rd-input"></div>
+                        <div><label class="text-zinc-500 block mb-1">New Password (min 6 chars)</label><input type="password" id="newPasswordInput" class="rd-input"></div>
+                        <button type="button" onclick="changeAccountPassword()" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-white font-bold uppercase text-xs">Update Password</button>
+                    </div>
+
+                    <div class="glass-card rounded-2xl p-5 sm:p-6 space-y-4 font-mono text-xs">
+                        <h3 class="text-base font-bold font-manrope text-white">Disaster Recovery & Export</h3>
+                        <p class="text-zinc-400">Export or restore your full PhonixPaaS database (projects, env groups, domains, settings):</p>
+                        <div class="flex flex-wrap gap-2">
+                            <a href="/api/backup/export" class="rd-mini-btn">
+                                <iconify-icon icon="lucide:download" class="w-3.5 h-3.5 text-[#ef233c]"></iconify-icon>
+                                Export JSON Backup
+                            </a>
+                            <label class="rd-mini-btn cursor-pointer">
+                                Import Backup JSON
+                                <input type="file" accept=".json" hidden onchange="handleImportBackup(this.files[0])">
+                            </label>
+                            <button type="button" onclick="handleFactoryReset()" class="rd-mini-btn" style="color:#ff6b81;">Factory Reset</button>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -1012,29 +1393,59 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between text-zinc-600 text-[11px] uppercase tracking-wider font-mono gap-3 text-center sm:text-left">
             <div class="flex items-center gap-2">
                 <span class="text-white font-bold font-manrope">Phonix<span class="text-[#ef233c]">PaaS</span></span>
-                <span>• Live Termux Daemon :4000</span>
+                <span>• Personal Phone-Hosted Deployment Cloud</span>
             </div>
             <p>&copy; 2026 PhonixPaaS. Free & Open-Source under MIT License.</p>
         </div>
     </footer>
 
-    <!-- Hidden compatibility elements for app.js -->
-    <div style="display: none;">
-        <button id="themeToggleBtn"><span id="themeToggleIcon"></span><span id="themeToggleText"></span></button>
-        <span id="workspaceAvatar"></span>
-    </div>
-
     <!-- ============================================================== -->
     <!-- MODALS (Red Noir Design Language) -->
     <!-- ============================================================== -->
 
-    <!-- 1. New Project Modal -->
+    <!-- 1. Pair Android Phone (Termux) Modal -->
+    <div id="connectPhoneModal" class="rd-modal-overlay">
+        <div class="glass-card rounded-2xl sm:rounded-3xl p-5 sm:p-8 max-w-xl w-[94vw] max-h-[90vh] overflow-y-auto border border-white/15 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between pb-3 border-b border-white/10">
+                <h3 class="text-lg font-bold font-manrope text-white flex items-center gap-2">
+                    <iconify-icon icon="lucide:smartphone" class="text-[#ef233c]"></iconify-icon>
+                    Pair Android Phone (Termux)
+                </h3>
+                <button type="button" onclick="closeModal('connectPhoneModal')" class="text-zinc-400 hover:text-white p-1">
+                    <iconify-icon icon="lucide:x" class="w-5 h-5"></iconify-icon>
+                </button>
+            </div>
+
+            <form id="pairPhoneForm" class="space-y-4 text-xs font-mono">
+                <div>
+                    <label class="text-zinc-400 block mb-1">Phone Label</label>
+                    <input type="text" id="pairPhoneName" value="My Android Phone" required class="rd-input">
+                </div>
+                <button type="submit" class="w-full py-2.5 rounded-xl bg-[#ef233c] hover:bg-[#d90429] text-white font-bold uppercase tracking-wider">Generate Termux Connect Command</button>
+            </form>
+
+            <div id="pairCommandResult" style="display:none;" class="space-y-3 pt-2 border-t border-white/10 text-xs font-mono">
+                <div class="text-emerald-400 font-bold">Paste this command in Termux on your phone:</div>
+                <div class="p-3 rounded-xl bg-black border border-white/10 flex items-center justify-between gap-2">
+                    <code id="pairOneLineCmd" class="text-zinc-200 break-all text-[11px]"></code>
+                    <button type="button" onclick="copyText(document.getElementById('pairOneLineCmd').innerText)" class="rd-mini-btn shrink-0">Copy</button>
+                </div>
+                <div class="text-zinc-400">Or download agent manually & run:</div>
+                <div class="p-3 rounded-xl bg-black border border-white/10 flex items-center justify-between gap-2">
+                    <code id="pairManualCmd" class="text-zinc-400 break-all text-[11px]"></code>
+                    <button type="button" onclick="copyText(document.getElementById('pairManualCmd').innerText)" class="rd-mini-btn shrink-0">Copy</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. Deploy New Website / Service Modal -->
     <div id="newProjectModal" class="rd-modal-overlay">
-        <div class="glass-card rounded-2xl sm:rounded-3xl p-5 sm:p-8 max-w-xl w-[94vw] max-h-[90vh] overflow-y-auto border border-white/15 shadow-2xl relative">
+        <div class="glass-card rounded-2xl sm:rounded-3xl p-5 sm:p-8 max-w-2xl w-[94vw] max-h-[90vh] overflow-y-auto border border-white/15 shadow-2xl relative">
             <div class="flex items-center justify-between pb-4 border-b border-white/10 mb-4">
                 <h3 class="text-lg font-bold font-manrope text-white flex items-center gap-2">
                     <iconify-icon icon="lucide:plus" class="text-[#ef233c]"></iconify-icon>
-                    Deploy New Edge Service
+                    Deploy New Website / Service
                 </h3>
                 <button type="button" onclick="closeModal('newProjectModal')" class="text-zinc-400 hover:text-white p-1">
                     <iconify-icon icon="lucide:x" class="w-5 h-5"></iconify-icon>
@@ -1042,130 +1453,136 @@
             </div>
 
             <form id="newProjectForm" class="space-y-4 text-xs font-mono">
-                <div>
-                    <label class="text-zinc-400 block mb-1">Service Name</label>
-                    <input type="text" id="projectName" placeholder="my-api-service" required class="w-full bg-black/60 border border-white/10 rounded-xl px-3.5 py-2.5 text-white outline-none focus:border-[#ef233c]">
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" class="rd-tab-pill active" id="srcTabGit" onclick="setDeploySourceMode('git')">Git Repository</button>
+                    <button type="button" class="rd-tab-pill" id="srcTabUpload" onclick="setDeploySourceMode('upload')">Upload Folder / Files / ZIP</button>
+                    <button type="button" class="rd-tab-pill" id="srcTabTemplate" onclick="setDeploySourceMode('template')">Starter App</button>
                 </div>
-                <div>
-                    <label class="text-zinc-400 block mb-1">Service Category</label>
-                    <select id="projectCategory" class="w-full bg-zinc-900 border border-white/10 rounded-xl px-3.5 py-2.5 text-white outline-none focus:border-[#ef233c]">
-                        <option value="api">Web Service / API</option>
-                        <option value="static-site">Static Frontend</option>
-                        <option value="worker">Background Worker</option>
-                    </select>
-                </div>
-                <div>
-                    <label class="text-zinc-400 block mb-1">Git Repository URL</label>
-                    <input type="url" id="gitUrl" placeholder="https://github.com/render-examples/express-hello-world" required class="w-full bg-black/60 border border-white/10 rounded-xl px-3.5 py-2.5 text-white outline-none focus:border-[#ef233c]">
-                </div>
+
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="text-zinc-400 block mb-1">Service Name</label>
+                        <input type="text" id="projectName" placeholder="my-phone-site" required class="rd-input">
+                    </div>
+                    <div>
+                        <label class="text-zinc-400 block mb-1">Deploy Target Host</label>
+                        <select id="projectNodeId" class="rd-select"></select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="text-zinc-400 block mb-1">Service Type</label>
+                        <select id="projectCategory" class="rd-select">
+                            <option value="web-service">Web Service / Node / Python</option>
+                            <option value="static-site">Static Site (HTML/CSS/JS)</option>
+                            <option value="api">REST API Backend</option>
+                            <option value="worker">Background Worker</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-zinc-400 block mb-1">Root Directory (Monorepo)</label>
+                        <input type="text" id="projectRootDir" placeholder="./" class="rd-input">
+                    </div>
+                </div>
+
+                <!-- Git Inputs -->
+                <div id="deploySourceGitWrap" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="text-zinc-400 block mb-1">Git Repository URL</label>
+                        <input type="url" id="gitUrl" placeholder="https://github.com/user/repo" class="rd-input">
+                    </div>
                     <div>
                         <label class="text-zinc-400 block mb-1">Git Branch</label>
-                        <input type="text" id="gitBranch" value="main" class="w-full bg-black/60 border border-white/10 rounded-xl px-3.5 py-2.5 text-white outline-none focus:border-[#ef233c]">
-                    </div>
-                    <div>
-                        <label class="text-zinc-400 block mb-1">Internal Port (Optional)</label>
-                        <input type="number" id="projectPort" placeholder="3000" class="w-full bg-black/60 border border-white/10 rounded-xl px-3.5 py-2.5 text-white outline-none focus:border-[#ef233c]">
+                        <input type="text" id="gitBranch" value="main" class="rd-input">
                     </div>
                 </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+
+                <!-- Folder / Files / ZIP Upload -->
+                <div id="deploySourceUploadWrap" style="display:none;" class="p-4 rounded-xl bg-black/50 border border-dashed border-[#ef233c]/40 space-y-2.5">
+                    <div class="flex flex-wrap gap-2">
+                        <label class="rd-mini-btn cursor-pointer">Select Project Folder <input type="file" webkitdirectory directory multiple hidden onchange="handleProjectFilesSelected(this.files)"></label>
+                        <label class="rd-mini-btn cursor-pointer">Select Files / .zip Archive <input type="file" multiple hidden onchange="handleProjectFilesSelected(this.files)"></label>
+                    </div>
+                    <div class="text-[11px] text-zinc-400" id="selectedFilesSummary">No files selected yet.</div>
+                </div>
+
+                <!-- Framework Presets -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-zinc-500">Presets:</span>
+                    <button type="button" onclick="applyFrameworkPreset('node')" class="rd-mini-btn">Node.js</button>
+                    <button type="button" onclick="applyFrameworkPreset('static')" class="rd-mini-btn">Static HTML</button>
+                    <button type="button" onclick="applyFrameworkPreset('vite')" class="rd-mini-btn">Vite / React</button>
+                    <button type="button" onclick="applyFrameworkPreset('python')" class="rd-mini-btn">Python</button>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                         <label class="text-zinc-400 block mb-1">Build Command</label>
-                        <input type="text" id="buildCmd" value="npm install" class="w-full bg-black/60 border border-white/10 rounded-xl px-3.5 py-2.5 text-white outline-none focus:border-[#ef233c]">
+                        <input type="text" id="buildCmd" placeholder="npm install" class="rd-input">
                     </div>
                     <div>
                         <label class="text-zinc-400 block mb-1">Start Command</label>
-                        <input type="text" id="startCmd" value="node app.js" required class="w-full bg-black/60 border border-white/10 rounded-xl px-3.5 py-2.5 text-white outline-none focus:border-[#ef233c]">
+                        <input type="text" id="startCmd" value="node server.js" class="rd-input">
+                    </div>
+                    <div>
+                        <label class="text-zinc-400 block mb-1">Internal Port</label>
+                        <input type="number" id="projectPort" placeholder="Auto (e.g. 3001)" class="rd-input">
                     </div>
                 </div>
+
+                <div>
+                    <div class="flex justify-between items-center mb-1">
+                        <label class="text-zinc-400">Environment Variables (.env stored on phone)</label>
+                        <label class="rd-mini-btn cursor-pointer">Load .env File <input type="file" accept=".env,.txt,text/plain" hidden onchange="loadEnvFileIntoInput(this.files[0], 'projectEnvText')"></label>
+                    </div>
+                    <textarea id="projectEnvText" rows="3" placeholder="API_KEY=your_secret&#10;NODE_ENV=production" class="rd-textarea"></textarea>
+                </div>
+
+                <label class="flex items-center gap-2.5 text-zinc-200 cursor-pointer">
+                    <input type="checkbox" id="projectAutoStart" checked class="accent-[#ef233c]"> Build & Start immediately on target phone/server
+                </label>
+
                 <div class="pt-4 flex items-center justify-end gap-3 border-t border-white/10">
                     <button type="button" onclick="closeModal('newProjectModal')" class="px-4 py-2 rounded-xl border border-white/10 text-zinc-400 hover:text-white uppercase font-bold text-xs">Cancel</button>
-                    <button type="submit" id="btnSubmitProject" class="px-5 py-2.5 rounded-xl bg-[#ef233c] hover:bg-[#d90429] text-white uppercase font-bold text-xs shadow-[0_0_20px_rgba(239,35,60,0.4)]">Launch Service →</button>
+                    <button type="submit" id="btnSubmitProject" class="px-5 py-2.5 rounded-xl bg-[#ef233c] hover:bg-[#d90429] text-white uppercase font-bold text-xs shadow-[0_0_20px_rgba(239,35,60,0.4)]">Deploy Website →</button>
                 </div>
             </form>
         </div>
     </div>
 
-    <!-- 2. Live Deployment Overlay Modal -->
+    <!-- 3. Live Deployment Overlay Modal (Red Noir Compatibility) -->
     <div id="liveDeployOverlay" class="rd-modal-overlay">
         <div class="glass-card rounded-2xl sm:rounded-3xl p-5 sm:p-8 max-w-2xl w-[94vw] border border-white/15 shadow-2xl space-y-5">
             <div class="text-center py-2">
                 <div class="w-12 h-12 bg-[#ef233c]/10 border border-[#ef233c]/30 rounded-full flex items-center justify-center mx-auto mb-3 animate-pulse">
                     <iconify-icon icon="lucide:loader-2" class="w-6 h-6 text-[#ef233c] animate-spin" id="overlayDeploySpinner"></iconify-icon>
                 </div>
-                <h4 class="text-lg font-bold font-manrope text-white" id="overlayDeployTitle">Deploying Service to Phone...</h4>
-                <p class="text-xs text-zinc-400 font-mono mt-0.5" id="overlayDeploySubtitle">Executing build on native Termux daemon</p>
+                <h4 class="text-lg font-bold font-manrope text-white" id="overlayDeployTitle">Deploying Service...</h4>
+                <p class="text-xs text-zinc-400 font-mono mt-0.5" id="overlayDeploySubtitle">Transferring bundle & building on target node</p>
                 <div class="flex items-center justify-center gap-2 mt-2">
-                    <span class="text-[10px] uppercase font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" id="overlayDeployBadge">BUILDING</span>
-                    <span class="text-[10px] text-zinc-500 font-mono" id="overlayDeployCommit">commit main</span>
+                    <span class="rd-badge rd-badge-success" id="overlayDeployBadge">BUILDING</span>
+                    <span class="text-[10px] text-zinc-500 font-mono" id="overlayDeployCommit">main</span>
                 </div>
             </div>
-
-            <!-- Terminal stdout log screen -->
-            <div class="rounded-xl bg-black border border-white/10 p-4 font-mono text-xs text-zinc-300 h-56 overflow-y-auto" id="overlayTerminalLogs">
-                <div class="text-zinc-500">Connecting to Phone Node: :4000...</div>
-            </div>
-
+            <div class="rounded-xl bg-black border border-white/10 p-4 font-mono text-xs text-zinc-300 h-52 overflow-y-auto whitespace-pre-wrap" id="overlayTerminalLogs">Initializing deployment pipeline...</div>
             <div class="flex items-center justify-between border-t border-white/10 pt-4">
-                <button type="button" id="btnOverlayCancel" onclick="closeLiveDeployOverlay()" class="text-xs text-zinc-400 hover:text-white font-mono">Cancel</button>
-                <div class="space-x-3">
-                    <button type="button" id="btnOverlayRetry" onclick="retryLiveDeploy()" style="display: none;" class="px-4 py-2 rounded-xl bg-zinc-800 text-white text-xs font-bold uppercase">Retry</button>
-                    <button type="button" id="btnOverlaySuccess" onclick="closeLiveDeployOverlay()" style="display: none;" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-black text-xs font-bold uppercase">View Service ↗</button>
-                </div>
+                <button type="button" id="btnOverlayCancel" onclick="closeModal('liveDeployOverlay')" class="text-xs text-zinc-400 hover:text-white font-mono">Close</button>
+                <button type="button" id="btnOverlaySuccess" onclick="closeModal('liveDeployOverlay')" style="display:none;" class="px-5 py-2 rounded-xl bg-emerald-500 text-black text-xs font-bold uppercase">Done</button>
             </div>
         </div>
     </div>
 
-    <!-- 3. Real-Time Logs Modal -->
-    <div id="logsModal" class="rd-modal-overlay">
-        <div class="glass-card rounded-2xl sm:rounded-3xl p-5 sm:p-6 max-w-3xl w-[94vw] border border-white/15 shadow-2xl space-y-4">
-            <div class="flex items-center justify-between border-b border-white/10 pb-3">
-                <h3 class="text-base font-bold font-manrope text-white flex items-center gap-2">
-                    <iconify-icon icon="lucide:terminal" class="text-[#ef233c]"></iconify-icon>
-                    <span id="logsModalTitle">Service Logs</span>
-                </h3>
-                <button type="button" onclick="closeModal('logsModal')" class="text-zinc-400 hover:text-white p-1">
-                    <iconify-icon icon="lucide:x" class="w-5 h-5"></iconify-icon>
-                </button>
-            </div>
-            <div class="rounded-xl bg-black border border-white/10 p-4 font-mono text-xs text-zinc-300 h-72 overflow-y-auto" id="modalLogsContainer">
-                <div class="text-zinc-500">Fetching live process stream...</div>
-            </div>
-        </div>
-    </div>
-
-    <!-- 4. Environment Variables Modal -->
-    <div id="envModal" class="rd-modal-overlay">
-        <div class="glass-card rounded-2xl sm:rounded-3xl p-5 sm:p-6 max-w-2xl w-[94vw] border border-white/15 shadow-2xl space-y-4">
-            <div class="flex items-center justify-between border-b border-white/10 pb-3">
-                <h3 class="text-base font-bold font-manrope text-white flex items-center gap-2">
-                    <iconify-icon icon="lucide:key" class="text-emerald-400"></iconify-icon>
-                    <span id="envModalTitle">Environment Variables (.env)</span>
-                </h3>
-                <button type="button" onclick="closeModal('envModal')" class="text-zinc-400 hover:text-white p-1">
-                    <iconify-icon icon="lucide:x" class="w-5 h-5"></iconify-icon>
-                </button>
-            </div>
-            <div id="envRowsContainer" class="space-y-2 max-h-64 overflow-y-auto pr-1">
-                <!-- Populated by app.js -->
-            </div>
-            <div class="flex items-center justify-between border-t border-white/10 pt-3">
-                <button type="button" onclick="addEnvRow()" class="px-3.5 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs font-mono text-zinc-300 hover:text-white">+ Add Variable</button>
-                <button type="button" onclick="saveEnvVars()" class="px-5 py-2 rounded-xl bg-[#ef233c] hover:bg-[#d90429] text-white text-xs font-bold uppercase tracking-wider">Save Changes</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- 5. Toast Notification -->
+    <!-- 4. Toast Notification -->
     <div id="deploymentSuccessToast" class="fixed bottom-6 right-6 z-50 p-4 rounded-2xl bg-zinc-950 border border-[#ef233c] shadow-[0_0_30px_rgba(239,35,60,0.3)] text-xs font-mono text-white flex items-center gap-3 transition-all duration-300 transform translate-y-20 opacity-0 pointer-events-none">
         <iconify-icon icon="lucide:check-circle" class="w-5 h-5 text-emerald-400 shrink-0"></iconify-icon>
         <span id="deploymentSuccessToastMsg">Operation completed successfully.</span>
     </div>
 
-    <!-- Core App Controller Script (Unchanged API & State Mechanics) -->
+    <!-- Core App Controller -->
     <script src="js/app.js"></script>
 
-    <!-- UI Enhancements for Layout Parity -->
+    <!-- UI Enhancements (Mobile Drawer & Scroll Bar) -->
     <script>
         function toggleMobileMenu(open) {
             const drawer = document.getElementById('mobileMenuDrawer');
@@ -1179,7 +1596,6 @@
             }
         }
 
-        // Scroll Progress
         window.addEventListener('scroll', () => {
             const scrollBar = document.getElementById('scrollProgressBar');
             if (scrollBar) {
@@ -1189,34 +1605,6 @@
                 scrollBar.style.transform = `scaleX(${scrolled})`;
             }
         }, { passive: true });
-
-        // Mouse follower
-        const fluidGlow = document.getElementById('fluidMouseGlow');
-        if (fluidGlow && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
-            let targetX = window.innerWidth / 2, targetY = window.innerHeight / 3;
-            let currentX = targetX, currentY = targetY;
-            window.addEventListener('mousemove', (e) => {
-                targetX = e.clientX;
-                targetY = e.clientY;
-            }, { passive: true });
-            function renderFluidGlow() {
-                currentX += (targetX - currentX) * 0.075;
-                currentY += (targetY - currentY) * 0.075;
-                fluidGlow.style.transform = `translate3d(${currentX}px, ${currentY}px, 0) translate(-50%, -50%)`;
-                requestAnimationFrame(renderFluidGlow);
-            }
-            requestAnimationFrame(renderFluidGlow);
-        }
-
-        // Helper modal triggers for modal-overlay class toggling
-        function openModal(id) {
-            const el = document.getElementById(id);
-            if (el) el.classList.add('open');
-        }
-        function closeModal(id) {
-            const el = document.getElementById(id);
-            if (el) el.classList.remove('open');
-        }
     </script>
 </body>
 </html>

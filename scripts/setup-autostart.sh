@@ -82,7 +82,11 @@ else
 fi
 
 # Get IP Address
-IP_ADDR=$(ifconfig wlan0 2>/dev/null | grep 'inet ' | awk '{print $2}' || echo "localhost")
+IP_ADDR=$(ip -4 addr show wlan0 2>/dev/null | awk '/inet /{print $2}' | cut -d/ -f1 | head -n1)
+if [ -z "$IP_ADDR" ]; then
+    IP_ADDR=$(ifconfig wlan0 2>/dev/null | grep 'inet ' | awk '{print $2}' | head -n1 || echo "localhost")
+fi
+IP_ADDR=${IP_ADDR:-localhost}
 
 echo ""
 echo "=========================================================="
